@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/kartikeyyadav/fpm/internal/cache"
-	"github.com/kartikeyyadav/fpm/internal/config"
+	"github.com/Kartikey2011yadav/fpm/internal/cache"
+	"github.com/Kartikey2011yadav/fpm/internal/config"
 	"github.com/spf13/cobra"
 )
 

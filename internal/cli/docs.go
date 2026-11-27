@@ -144,8 +144,8 @@ Windows PowerShell:
 
 Other methods:
   pip install fpm-cli                                      # PyPI
-  brew install kartikeyyadav/tap/fpm                       # Homebrew
-  go install github.com/kartikeyyadav/fpm/cmd/fpm@latest   # Go
+  brew install kartikey2011yadav/tap/fpm                       # Homebrew
+  go install github.com/Kartikey2011yadav/fpm/cmd/fpm@latest   # Go
   docker run ghcr.io/kartikey2011yadav/fpm --version       # Docker
 
 Update:

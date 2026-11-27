@@ -7,14 +7,14 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/kartikeyyadav/fpm/internal/client"
-	"github.com/kartikeyyadav/fpm/internal/config"
-	"github.com/kartikeyyadav/fpm/internal/env"
-	"github.com/kartikeyyadav/fpm/internal/pep440"
-	"github.com/kartikeyyadav/fpm/internal/pep508"
-	"github.com/kartikeyyadav/fpm/internal/platform"
-	"github.com/kartikeyyadav/fpm/internal/wheel"
-	"github.com/kartikeyyadav/fpm/pkg/types"
+	"github.com/Kartikey2011yadav/fpm/internal/client"
+	"github.com/Kartikey2011yadav/fpm/internal/config"
+	"github.com/Kartikey2011yadav/fpm/internal/env"
+	"github.com/Kartikey2011yadav/fpm/internal/pep440"
+	"github.com/Kartikey2011yadav/fpm/internal/pep508"
+	"github.com/Kartikey2011yadav/fpm/internal/platform"
+	"github.com/Kartikey2011yadav/fpm/internal/wheel"
+	"github.com/Kartikey2011yadav/fpm/pkg/types"
 )
 
 type Resolver struct {

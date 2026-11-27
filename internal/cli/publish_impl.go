@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/kartikeyyadav/fpm/internal/publish"
+	"github.com/Kartikey2011yadav/fpm/internal/publish"
 	"github.com/spf13/cobra"
 )
 

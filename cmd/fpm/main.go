@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/kartikeyyadav/fpm/internal/cli"
+	"github.com/Kartikey2011yadav/fpm/internal/cli"
 )
 
 func main() {

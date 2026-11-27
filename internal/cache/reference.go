@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kartikeyyadav/fpm/internal/config"
-	"github.com/kartikeyyadav/fpm/internal/fs"
+	"github.com/Kartikey2011yadav/fpm/internal/config"
+	"github.com/Kartikey2011yadav/fpm/internal/fs"
 )
 
 type RefTracker struct {

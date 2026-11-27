@@ -110,7 +110,7 @@ fpm --version
 
 # Homebrew (after tap updates)
 brew update
-brew install kartikeyyadav/tap/fpm
+brew install kartikey2011yadav/tap/fpm
 fpm --version
 ```
 

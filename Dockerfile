@@ -15,7 +15,7 @@ RUN go mod download 2>/dev/null || true
 # Build
 COPY . .
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -ldflags "-s -w -X github.com/kartikeyyadav/fpm/internal/cli.Version=${VERSION}" \
+    go build -ldflags "-s -w -X github.com/Kartikey2011yadav/fpm/internal/cli.Version=${VERSION}" \
     -o /fpm ./cmd/fpm
 
 # Final minimal image

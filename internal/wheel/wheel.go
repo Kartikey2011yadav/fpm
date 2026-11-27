@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/kartikeyyadav/fpm/internal/pep440"
-	"github.com/kartikeyyadav/fpm/internal/platform"
-	"github.com/kartikeyyadav/fpm/pkg/types"
+	"github.com/Kartikey2011yadav/fpm/internal/pep440"
+	"github.com/Kartikey2011yadav/fpm/internal/platform"
+	"github.com/Kartikey2011yadav/fpm/pkg/types"
 )
 
 type WheelFilename struct {

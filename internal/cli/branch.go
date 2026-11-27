@@ -6,9 +6,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/kartikeyyadav/fpm/internal/env"
-	"github.com/kartikeyyadav/fpm/internal/fs"
-	"github.com/kartikeyyadav/fpm/internal/venv"
+	"github.com/Kartikey2011yadav/fpm/internal/env"
+	"github.com/Kartikey2011yadav/fpm/internal/fs"
+	"github.com/Kartikey2011yadav/fpm/internal/venv"
 	"github.com/spf13/cobra"
 )
 

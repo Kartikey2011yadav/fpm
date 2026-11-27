@@ -3,7 +3,7 @@ package cli
 import (
 	"fmt"
 
-	"github.com/kartikeyyadav/fpm/internal/tool"
+	"github.com/Kartikey2011yadav/fpm/internal/tool"
 	"github.com/spf13/cobra"
 )
 

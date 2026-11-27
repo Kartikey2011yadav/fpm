@@ -1,8 +1,8 @@
 package pep508
 
 import (
-	"github.com/kartikeyyadav/fpm/internal/pep440"
-	"github.com/kartikeyyadav/fpm/pkg/types"
+	"github.com/Kartikey2011yadav/fpm/internal/pep440"
+	"github.com/Kartikey2011yadav/fpm/pkg/types"
 )
 
 type Requirement struct {

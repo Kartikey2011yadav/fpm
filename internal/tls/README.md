@@ -27,7 +27,7 @@ certificate resolution with bundled Mozilla CA fallback.
 ## Usage
 
 ```go
-import fpmtls "github.com/kartikeyyadav/fpm/internal/tls"
+import fpmtls "github.com/Kartikey2011yadav/fpm/internal/tls"
 
 pool, err := fpmtls.LoadCertPool()
 if pool != nil {

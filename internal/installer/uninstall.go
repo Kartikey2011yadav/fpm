@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/kartikeyyadav/fpm/pkg/types"
+	"github.com/Kartikey2011yadav/fpm/pkg/types"
 )
 
 type UninstallResult struct {

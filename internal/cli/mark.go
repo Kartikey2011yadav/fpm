@@ -3,9 +3,9 @@ package cli
 import (
 	"fmt"
 
-	"github.com/kartikeyyadav/fpm/internal/depgraph"
-	"github.com/kartikeyyadav/fpm/internal/venv"
-	"github.com/kartikeyyadav/fpm/pkg/types"
+	"github.com/Kartikey2011yadav/fpm/internal/depgraph"
+	"github.com/Kartikey2011yadav/fpm/internal/venv"
+	"github.com/Kartikey2011yadav/fpm/pkg/types"
 	"github.com/spf13/cobra"
 )
 

@@ -1,8 +1,8 @@
 package cli
 
 import (
-	"github.com/kartikeyyadav/fpm/internal/config"
-	fpmlog "github.com/kartikeyyadav/fpm/internal/log"
+	"github.com/Kartikey2011yadav/fpm/internal/config"
+	fpmlog "github.com/Kartikey2011yadav/fpm/internal/log"
 	"github.com/spf13/cobra"
 )
 

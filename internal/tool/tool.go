@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/kartikeyyadav/fpm/internal/config"
-	"github.com/kartikeyyadav/fpm/internal/python"
-	"github.com/kartikeyyadav/fpm/internal/venv"
+	"github.com/Kartikey2011yadav/fpm/internal/config"
+	"github.com/Kartikey2011yadav/fpm/internal/python"
+	"github.com/Kartikey2011yadav/fpm/internal/venv"
 )
 
 type Tool struct {

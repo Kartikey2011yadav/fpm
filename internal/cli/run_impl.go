@@ -6,8 +6,8 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/kartikeyyadav/fpm/internal/script"
-	"github.com/kartikeyyadav/fpm/internal/venv"
+	"github.com/Kartikey2011yadav/fpm/internal/script"
+	"github.com/Kartikey2011yadav/fpm/internal/venv"
 	"github.com/spf13/cobra"
 )
 

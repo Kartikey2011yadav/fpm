@@ -7,14 +7,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/kartikeyyadav/fpm/internal/depgraph"
-	"github.com/kartikeyyadav/fpm/internal/env"
-	"github.com/kartikeyyadav/fpm/internal/journal"
-	"github.com/kartikeyyadav/fpm/internal/pep508"
-	"github.com/kartikeyyadav/fpm/internal/python"
-	"github.com/kartikeyyadav/fpm/internal/venv"
-	"github.com/kartikeyyadav/fpm/internal/workspace"
-	"github.com/kartikeyyadav/fpm/pkg/types"
+	"github.com/Kartikey2011yadav/fpm/internal/depgraph"
+	"github.com/Kartikey2011yadav/fpm/internal/env"
+	"github.com/Kartikey2011yadav/fpm/internal/journal"
+	"github.com/Kartikey2011yadav/fpm/internal/pep508"
+	"github.com/Kartikey2011yadav/fpm/internal/python"
+	"github.com/Kartikey2011yadav/fpm/internal/venv"
+	"github.com/Kartikey2011yadav/fpm/internal/workspace"
+	"github.com/Kartikey2011yadav/fpm/pkg/types"
 	"github.com/spf13/cobra"
 )
 

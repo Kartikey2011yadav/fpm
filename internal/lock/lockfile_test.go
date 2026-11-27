@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/kartikeyyadav/fpm/internal/pep440"
-	"github.com/kartikeyyadav/fpm/internal/pep508"
-	"github.com/kartikeyyadav/fpm/internal/resolver"
-	"github.com/kartikeyyadav/fpm/pkg/types"
+	"github.com/Kartikey2011yadav/fpm/internal/pep440"
+	"github.com/Kartikey2011yadav/fpm/internal/pep508"
+	"github.com/Kartikey2011yadav/fpm/internal/resolver"
+	"github.com/Kartikey2011yadav/fpm/pkg/types"
 )
 
 func TestGenerate(t *testing.T) {

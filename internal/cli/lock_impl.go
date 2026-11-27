@@ -5,12 +5,12 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/kartikeyyadav/fpm/internal/client"
-	"github.com/kartikeyyadav/fpm/internal/config"
-	"github.com/kartikeyyadav/fpm/internal/lock"
-	"github.com/kartikeyyadav/fpm/internal/pep508"
-	"github.com/kartikeyyadav/fpm/internal/resolver"
-	"github.com/kartikeyyadav/fpm/internal/workspace"
+	"github.com/Kartikey2011yadav/fpm/internal/client"
+	"github.com/Kartikey2011yadav/fpm/internal/config"
+	"github.com/Kartikey2011yadav/fpm/internal/lock"
+	"github.com/Kartikey2011yadav/fpm/internal/pep508"
+	"github.com/Kartikey2011yadav/fpm/internal/resolver"
+	"github.com/Kartikey2011yadav/fpm/internal/workspace"
 	"github.com/spf13/cobra"
 )
 

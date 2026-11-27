@@ -18,9 +18,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kartikeyyadav/fpm/internal/config"
-	fpmtls "github.com/kartikeyyadav/fpm/internal/tls"
-	"github.com/kartikeyyadav/fpm/pkg/types"
+	"github.com/Kartikey2011yadav/fpm/internal/config"
+	fpmtls "github.com/Kartikey2011yadav/fpm/internal/tls"
+	"github.com/Kartikey2011yadav/fpm/pkg/types"
 )
 
 const (

@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/kartikeyyadav/fpm/internal/cache"
-	"github.com/kartikeyyadav/fpm/internal/fs"
-	"github.com/kartikeyyadav/fpm/pkg/types"
+	"github.com/Kartikey2011yadav/fpm/internal/cache"
+	"github.com/Kartikey2011yadav/fpm/internal/fs"
+	"github.com/Kartikey2011yadav/fpm/pkg/types"
 )
 
 func TestInstallFromCAS(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/kartikeyyadav/fpm/internal/config"
+	"github.com/Kartikey2011yadav/fpm/internal/config"
 )
 
 type Operation string

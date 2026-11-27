@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/kartikeyyadav/fpm/internal/config"
+	"github.com/Kartikey2011yadav/fpm/internal/config"
 )
 
 type GitSource struct {

@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	fpmErrors "github.com/kartikeyyadav/fpm/pkg/errors"
+	fpmErrors "github.com/Kartikey2011yadav/fpm/pkg/errors"
 )
 
 func formatError(err error) {

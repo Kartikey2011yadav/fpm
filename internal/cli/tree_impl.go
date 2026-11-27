@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/kartikeyyadav/fpm/internal/depgraph"
-	"github.com/kartikeyyadav/fpm/internal/lock"
-	"github.com/kartikeyyadav/fpm/internal/venv"
+	"github.com/Kartikey2011yadav/fpm/internal/depgraph"
+	"github.com/Kartikey2011yadav/fpm/internal/lock"
+	"github.com/Kartikey2011yadav/fpm/internal/venv"
 	"github.com/spf13/cobra"
 )
 

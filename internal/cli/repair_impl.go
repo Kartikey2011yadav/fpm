@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
-	"github.com/kartikeyyadav/fpm/internal/cache"
-	"github.com/kartikeyyadav/fpm/internal/config"
-	"github.com/kartikeyyadav/fpm/internal/python"
+	"github.com/Kartikey2011yadav/fpm/internal/cache"
+	"github.com/Kartikey2011yadav/fpm/internal/config"
+	"github.com/Kartikey2011yadav/fpm/internal/python"
 	"github.com/spf13/cobra"
 )
 

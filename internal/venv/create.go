@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/kartikeyyadav/fpm/internal/python"
+	"github.com/Kartikey2011yadav/fpm/internal/python"
 )
 
 type Venv struct {

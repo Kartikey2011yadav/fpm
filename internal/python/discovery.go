@@ -13,8 +13,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/kartikeyyadav/fpm/internal/config"
-	"github.com/kartikeyyadav/fpm/internal/pep440"
+	"github.com/Kartikey2011yadav/fpm/internal/config"
+	"github.com/Kartikey2011yadav/fpm/internal/pep440"
 )
 
 type Finder struct {

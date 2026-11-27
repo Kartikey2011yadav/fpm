@@ -1,5 +1,5 @@
 BINARY := fpm
-MODULE := github.com/kartikeyyadav/fpm
+MODULE := github.com/Kartikey2011yadav/fpm
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo "0.1.0-dev")
 LDFLAGS := -ldflags "-s -w -X $(MODULE)/internal/cli.Version=$(VERSION)"
 

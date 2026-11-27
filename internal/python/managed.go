@@ -12,7 +12,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/kartikeyyadav/fpm/internal/config"
+	"github.com/Kartikey2011yadav/fpm/internal/config"
 )
 
 const releaseAPI = "https://api.github.com/repos/indygreg/python-build-standalone/releases?per_page=5"

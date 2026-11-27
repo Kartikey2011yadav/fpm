@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"github.com/kartikeyyadav/fpm/internal/pep440"
+	"github.com/Kartikey2011yadav/fpm/internal/pep440"
 )
 
 type Interpreter struct {

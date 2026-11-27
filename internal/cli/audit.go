@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/kartikeyyadav/fpm/internal/audit"
-	"github.com/kartikeyyadav/fpm/internal/env"
-	"github.com/kartikeyyadav/fpm/internal/venv"
+	"github.com/Kartikey2011yadav/fpm/internal/audit"
+	"github.com/Kartikey2011yadav/fpm/internal/env"
+	"github.com/Kartikey2011yadav/fpm/internal/venv"
 	"github.com/spf13/cobra"
 )
 

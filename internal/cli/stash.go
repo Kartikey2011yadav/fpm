@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/kartikeyyadav/fpm/internal/env"
-	"github.com/kartikeyyadav/fpm/internal/lock"
-	"github.com/kartikeyyadav/fpm/internal/venv"
-	"github.com/kartikeyyadav/fpm/pkg/types"
+	"github.com/Kartikey2011yadav/fpm/internal/env"
+	"github.com/Kartikey2011yadav/fpm/internal/lock"
+	"github.com/Kartikey2011yadav/fpm/internal/venv"
+	"github.com/Kartikey2011yadav/fpm/pkg/types"
 	"github.com/spf13/cobra"
 )
 

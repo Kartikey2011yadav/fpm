@@ -26,7 +26,7 @@ curl -fsSL https://raw.githubusercontent.com/Kartikey2011yadav/fpm/main/install.
 | Install script | `curl ... \| bash` | Most users (interactive) |
 | pip | `pip install fpm-cli` | Python developers |
 | Go | `go install .../cmd/fpm@latest` | Go developers |
-| Homebrew | `brew install kartikeyyadav/tap/fpm` | macOS users |
+| Homebrew | `brew install kartikey2011yadav/tap/fpm` | macOS users |
 | Docker | `docker run ghcr.io/kartikey2011yadav/fpm` | Containers/CI |
 | From source | `git clone && make build` | Contributors |
 
@@ -48,7 +48,7 @@ Works on: macOS, Linux, Windows (Intel and ARM).
 ## Go
 
 ```bash
-go install github.com/kartikeyyadav/fpm/cmd/fpm@latest
+go install github.com/Kartikey2011yadav/fpm/cmd/fpm@latest
 ```
 
 Requires Go 1.25+. The binary is placed in `$GOPATH/bin/`.
@@ -58,7 +58,7 @@ Requires Go 1.25+. The binary is placed in `$GOPATH/bin/`.
 ## Homebrew (macOS/Linux)
 
 ```bash
-brew install kartikeyyadav/tap/fpm
+brew install kartikey2011yadav/tap/fpm
 ```
 
 Updates:

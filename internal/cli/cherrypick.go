@@ -6,14 +6,14 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/kartikeyyadav/fpm/internal/cache"
-	"github.com/kartikeyyadav/fpm/internal/client"
-	"github.com/kartikeyyadav/fpm/internal/config"
-	"github.com/kartikeyyadav/fpm/internal/fs"
-	"github.com/kartikeyyadav/fpm/internal/journal"
-	"github.com/kartikeyyadav/fpm/internal/snapshot"
-	"github.com/kartikeyyadav/fpm/internal/venv"
-	"github.com/kartikeyyadav/fpm/pkg/types"
+	"github.com/Kartikey2011yadav/fpm/internal/cache"
+	"github.com/Kartikey2011yadav/fpm/internal/client"
+	"github.com/Kartikey2011yadav/fpm/internal/config"
+	"github.com/Kartikey2011yadav/fpm/internal/fs"
+	"github.com/Kartikey2011yadav/fpm/internal/journal"
+	"github.com/Kartikey2011yadav/fpm/internal/snapshot"
+	"github.com/Kartikey2011yadav/fpm/internal/venv"
+	"github.com/Kartikey2011yadav/fpm/pkg/types"
 	"github.com/spf13/cobra"
 )
 

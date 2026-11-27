@@ -20,7 +20,7 @@ builds:
       - arm64
     ldflags:
       - -s -w
-      - -X github.com/kartikeyyadav/fpm/internal/cli.Version={{.Version}}
+      - -X github.com/Kartikey2011yadav/fpm/internal/cli.Version={{.Version}}
 
 archives:
   - id: fpm

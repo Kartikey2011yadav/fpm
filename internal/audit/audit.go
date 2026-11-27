@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kartikeyyadav/fpm/internal/config"
-	"github.com/kartikeyyadav/fpm/internal/env"
+	"github.com/Kartikey2011yadav/fpm/internal/config"
+	"github.com/Kartikey2011yadav/fpm/internal/env"
 )
 
 const osvAPIURL = "https://api.osv.dev/v1/query"

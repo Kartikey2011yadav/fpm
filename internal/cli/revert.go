@@ -5,9 +5,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/kartikeyyadav/fpm/internal/journal"
-	"github.com/kartikeyyadav/fpm/internal/venv"
-	"github.com/kartikeyyadav/fpm/pkg/types"
+	"github.com/Kartikey2011yadav/fpm/internal/journal"
+	"github.com/Kartikey2011yadav/fpm/internal/venv"
+	"github.com/Kartikey2011yadav/fpm/pkg/types"
 	"github.com/spf13/cobra"
 )
 

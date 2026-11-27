@@ -1,4 +1,4 @@
-module github.com/kartikeyyadav/fpm
+module github.com/Kartikey2011yadav/fpm
 
 go 1.25.0
 
