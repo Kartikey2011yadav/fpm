@@ -2,6 +2,31 @@
 
 All notable changes to fpm will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **Installers:** `install.sh`, `install.ps1` and the `fpm-cli` pip wrapper requested raw binaries that
+  releases never contained (404); they now download the release archive and verify it against `checksums.txt`
+- **pip wrapper fork bomb:** `fpm-cli` treated its own console script as the native binary and re-executed itself
+  endlessly; the binary now lives in a separate cache dir and a re-entry guard aborts recursion
+- **`fpm self update`** wrote the downloaded archive over the executable; it now extracts the binary, verifies
+  the checksum, and replaces atomically (Windows: rename-aside)
+- `fpm version` printed to stderr; it now prints to stdout
+- Go module path is now `github.com/Kartikey2011yadav/fpm` so `go install` resolves
+
+### Added
+- **`fpm setup`** wizard with Express and Advanced modes (directories, multi-user, system certs, features);
+  `install.sh`/`install.ps1` hand over to it and it works under `curl | sh` via `/dev/tty`
+- **Feature selection:** `fpm features list|enable|disable|reset`; disabled groups (`vcs`, `tools`, `audit`,
+  `build`, `pip-compat`) disappear from `--help` and explain how to re-enable
+- `[paths]` and `[features]` in `config.toml`; custom data/python/tool-bin directories chosen at install
+  time now actually take effect (previously silently ignored); `config-dir` pointer for a custom config dir
+- `install.sh` is POSIX `sh` (works on Alpine), supports `--yes/--version/--bin-dir/--no-modify-path`,
+  `FPM_RELEASE_BASE_URL` / `FPM_API_URL` mirrors, and is idempotent
+- `fpm self update --version X.Y.Z`
+- Docker-based installer test matrix (`scripts/test-installers.sh`): Debian, Ubuntu, Alpine, Fedora, PowerShell, pip
+- Specs and plans in `docs/specs/`
+
 ## [0.3.0] - 2026-07-14
 
 ### Added

@@ -130,3 +130,12 @@ Creates a tagged release with cross-compiled binaries.
 ```bash
 ./scripts/release.sh v0.2.0
 ```
+
+## Installer tests
+
+| Script | Purpose |
+|--------|---------|
+| `test-installers.sh [image...]` | Builds fake releases (`installers/make-fixtures.sh`), serves them from a mock container, and runs `install.sh` + `fpm self update` in Debian/Ubuntu/Alpine/Fedora, `install.ps1` under PowerShell on Linux, and the pip wrapper in `python:3-slim`. Needs Docker and Go. |
+| `installers/run-cases.sh` | In-container cases for `install.sh` (express, piped, pinned version, custom dir, PATH idempotency, tampered checksum, 404, API down, self update, venv smoke) |
+| `installers/run-cases.ps1` | Same for `install.ps1` |
+| `installers/run-pip.sh` | pip wrapper: download+verify, no recursion, cache, offline failure |

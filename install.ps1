@@ -1,157 +1,142 @@
-# fpm Installer for Windows
-# Usage: irm https://raw.githubusercontent.com/Kartikey2011yadav/fpm/main/install.ps1 | iex
+# fpm installer for Windows (PowerShell 5.1+ / 7+)
 #
-# Options (set before running):
-#   $env:FPM_INSTALL_DIR = "C:\custom\path"
+#   irm https://raw.githubusercontent.com/Kartikey2011yadav/fpm/main/install.ps1 | iex
+#
+# Options are environment variables (so they work with `| iex`):
+#   $env:FPM_INSTALL_DIR       binary directory (default: %LOCALAPPDATA%\fpm\bin)
+#   $env:FPM_VERSION           version to install, e.g. 0.3.0 (default: latest)
+#   $env:FPM_RELEASE_BASE_URL  mirror of <base>/v<version>/<asset> (default: GitHub releases)
+#   $env:FPM_API_URL           URL returning {"tag_name": "vX.Y.Z"} (default: GitHub API)
+#   $env:FPM_NO_MODIFY_PATH=1  do not edit the user PATH
+#   $env:FPM_INSECURE_SKIP_VERIFY=1  skip checksum verification (not recommended)
 
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"   # Invoke-WebRequest is much faster without the progress bar
 
 $Repo = "Kartikey2011yadav/fpm"
-$BinaryName = "fpm.exe"
+$BaseUrl = if ($env:FPM_RELEASE_BASE_URL) { $env:FPM_RELEASE_BASE_URL.TrimEnd('/') } else { "https://github.com/$Repo/releases/download" }
+$ApiUrl = if ($env:FPM_API_URL) { $env:FPM_API_URL } else { "https://api.github.com/repos/$Repo/releases/latest" }
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Platform Detection
-# ─────────────────────────────────────────────────────────────────────────────
-
-$Arch = if ([Environment]::Is64BitOperatingSystem) {
-    if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
-} else {
-    Write-Error "32-bit systems are not supported."
-    exit 1
+function Fail([string]$Message) {
+    Write-Host "  x $Message" -ForegroundColor Red
+    throw $Message
 }
 
-$Platform = "windows-$Arch"
+function Install-Fpm {
+    if ($PSVersionTable.PSVersion.Major -lt 5) { Fail "PowerShell 5.1 or newer is required." }
+    # Windows PowerShell 5.1 defaults to TLS 1.0/1.1 on some systems; GitHub needs 1.2.
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 
-Write-Host ""
-Write-Host "  ███████╗██████╗ ███╗   ███╗" -ForegroundColor Cyan
-Write-Host "  ██╔════╝██╔══██╗████╗ ████║" -ForegroundColor Cyan
-Write-Host "  █████╗  ██████╔╝██╔████╔██║" -ForegroundColor Cyan
-Write-Host "  ██╔══╝  ██╔═══╝ ██║╚██╔╝██║" -ForegroundColor Cyan
-Write-Host "  ██║     ██║     ██║ ╚═╝ ██║" -ForegroundColor Cyan
-Write-Host "  ╚═╝     ╚═╝     ╚═╝     ╚═╝" -ForegroundColor Cyan
-Write-Host ""
-Write-Host "  Fast Package Manager for Python" -ForegroundColor White
-Write-Host "  Platform: $Platform" -ForegroundColor DarkGray
-Write-Host ""
+    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
+    if (-not [Environment]::Is64BitOperatingSystem) { Fail "32-bit systems are not supported." }
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Installation Directory
-# ─────────────────────────────────────────────────────────────────────────────
+    $installDir = if ($env:FPM_INSTALL_DIR) { $env:FPM_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA "fpm\bin" }
 
-$InstallDir = if ($env:FPM_INSTALL_DIR) {
-    $env:FPM_INSTALL_DIR
-} else {
-    Join-Path $env:LOCALAPPDATA "fpm\bin"
-}
+    Write-Host ""
+    Write-Host "  fpm - Fast Package Manager for Python  (windows-$arch)" -ForegroundColor Cyan
+    Write-Host ""
 
-Write-Host "  Installing to: $InstallDir" -ForegroundColor White
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Get Latest Release
-# ─────────────────────────────────────────────────────────────────────────────
-
-Write-Host "  Checking latest version..." -ForegroundColor Blue
-
-try {
-    $Release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ "User-Agent" = "fpm-installer" }
-    $Version = $Release.tag_name -replace "^v", ""
-} catch {
-    Write-Error "Failed to fetch latest release: $_"
-    exit 1
-}
-
-Write-Host "  Latest version: $Version" -ForegroundColor Green
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Download Binary
-# ─────────────────────────────────────────────────────────────────────────────
-
-$AssetName = "fpm-v$Version-windows-$Arch.exe"
-$DownloadUrl = "https://github.com/$Repo/releases/download/v$Version/$AssetName"
-$FallbackUrl = "https://github.com/$Repo/releases/download/v$Version/fpm-$Version-windows-$Arch.exe"
-
-$TempFile = Join-Path $env:TEMP "fpm-install-$([System.IO.Path]::GetRandomFileName()).exe"
-
-Write-Host "  Downloading fpm $Version..." -ForegroundColor Blue
-
-try {
-    Invoke-WebRequest -Uri $DownloadUrl -OutFile $TempFile -UseBasicParsing
-} catch {
-    try {
-        Invoke-WebRequest -Uri $FallbackUrl -OutFile $TempFile -UseBasicParsing
-    } catch {
-        Write-Error "Download failed. Check your network connection."
-        exit 1
-    }
-}
-
-$FileSize = [math]::Round((Get-Item $TempFile).Length / 1MB, 1)
-Write-Host "  Downloaded ($FileSize MB)" -ForegroundColor Green
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Verify Integrity
-# ─────────────────────────────────────────────────────────────────────────────
-
-Write-Host "  Verifying integrity..." -ForegroundColor Blue
-
-$ChecksumUrl = "https://github.com/$Repo/releases/download/v$Version/checksums.txt"
-try {
-    $Checksums = (Invoke-WebRequest -Uri $ChecksumUrl -UseBasicParsing).Content
-    $ExpectedLine = ($Checksums -split "`n") | Where-Object { $_ -match "windows-$Arch" } | Select-Object -First 1
-    if ($ExpectedLine) {
-        $ExpectedHash = ($ExpectedLine -split "\s+")[0]
-        $ActualHash = (Get-FileHash -Path $TempFile -Algorithm SHA256).Hash.ToLower()
-        if ($ActualHash -ne $ExpectedHash) {
-            Remove-Item $TempFile -Force
-            Write-Error "Checksum mismatch! Expected: $ExpectedHash, Got: $ActualHash"
-            exit 1
+    $version = $env:FPM_VERSION
+    if (-not $version) {
+        Write-Host "  Looking up latest version..." -ForegroundColor Blue
+        try {
+            $release = Invoke-RestMethod -Uri $ApiUrl -Headers @{ "User-Agent" = "fpm-installer" }
+        } catch {
+            Fail "Could not look up the latest version from $ApiUrl ($($_.Exception.Message)). Set `$env:FPM_VERSION to skip."
         }
-        Write-Host "  Integrity verified (SHA256)" -ForegroundColor Green
-    } else {
-        Write-Host "  No checksum found for this platform (skipping)" -ForegroundColor Yellow
+        $version = $release.tag_name
     }
-} catch {
-    Write-Host "  Could not download checksums (skipping verification)" -ForegroundColor Yellow
+    $version = $version -replace "^v", ""
+    if (-not $version) { Fail "Could not determine the version to install." }
+
+    $asset = "fpm-$version-windows-$arch.zip"
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ("fpm-install-" + [IO.Path]::GetRandomFileName())
+    New-Item -ItemType Directory -Path $tmp -Force | Out-Null
+
+    try {
+        $zipPath = Join-Path $tmp $asset
+        Write-Host "  Downloading fpm $version ($asset)..." -ForegroundColor Blue
+        try {
+            Invoke-WebRequest -Uri "$BaseUrl/v$version/$asset" -OutFile $zipPath -UseBasicParsing
+        } catch {
+            Fail "Download failed: $BaseUrl/v$version/$asset ($($_.Exception.Message))"
+        }
+
+        if ($env:FPM_INSECURE_SKIP_VERIFY -eq "1") {
+            Write-Host "  Skipping checksum verification (FPM_INSECURE_SKIP_VERIFY=1)" -ForegroundColor Yellow
+        } else {
+            try {
+                $sumFile = Join-Path $tmp "checksums.txt"
+                Invoke-WebRequest -Uri "$BaseUrl/v$version/checksums.txt" -OutFile $sumFile -UseBasicParsing
+            } catch {
+                Fail "Could not download checksums.txt; refusing to install an unverified binary."
+            }
+            $expected = $null
+            foreach ($line in Get-Content $sumFile) {
+                $parts = $line -split "\s+"
+                if ($parts.Count -ge 2 -and $parts[1].TrimStart('*') -eq $asset) { $expected = $parts[0].ToLower(); break }
+            }
+            if (-not $expected) { Fail "No checksum listed for $asset." }
+            $actual = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLower()
+            if ($actual -ne $expected) { Fail "Checksum mismatch for $asset (expected $expected, got $actual)." }
+            Write-Host "  Integrity verified (SHA256)" -ForegroundColor Green
+        }
+
+        $extract = Join-Path $tmp "x"
+        Expand-Archive -Path $zipPath -DestinationPath $extract -Force
+        $exe = Get-ChildItem -Path $extract -Recurse -Filter "fpm.exe" | Select-Object -First 1
+        if (-not $exe) { Fail "Archive did not contain fpm.exe." }
+
+        New-Item -ItemType Directory -Path $installDir -Force | Out-Null
+        $dest = Join-Path $installDir "fpm.exe"
+        if (Test-Path $dest) {
+            # A running fpm.exe cannot be overwritten but can be renamed.
+            $old = "$dest.old"
+            Remove-Item $old -Force -ErrorAction SilentlyContinue
+            Move-Item -Path $dest -Destination $old -Force
+        }
+        Copy-Item -Path $exe.FullName -Destination $dest -Force
+        Write-Host "  Installed $dest" -ForegroundColor Green
+    } finally {
+        Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    # PATH (user scope), matched on whole entries
+    $userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
+    $entries = @()
+    if ($userPath) { $entries = $userPath -split ";" | Where-Object { $_ } }
+    $onPath = $entries | Where-Object { $_.TrimEnd('\') -ieq $installDir.TrimEnd('\') }
+    if ($env:FPM_NO_MODIFY_PATH -eq "1") {
+        Write-Host "  $installDir is not on PATH; add it yourself." -ForegroundColor Yellow
+    } elseif (-not $onPath) {
+        [Environment]::SetEnvironmentVariable("PATH", (($installDir) + ";" + ($entries -join ";")).TrimEnd(';'), "User")
+        $env:PATH = "$installDir;$env:PATH"
+        Write-Host "  Added $installDir to your user PATH" -ForegroundColor Green
+    } else {
+        Write-Host "  $installDir already on PATH" -ForegroundColor Green
+    }
+
+    # Hand over to the setup wizard when this fpm has one.
+    $hasSetup = $false
+    $prevEap = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = "Continue"   # PS 5.1 turns native stderr into terminating errors under "Stop"
+        & $dest setup --help *> $null
+        $hasSetup = ($LASTEXITCODE -eq 0)
+    } catch { $hasSetup = $false } finally { $ErrorActionPreference = $prevEap }
+    if ($hasSetup) {
+        $setupArgs = @("setup", "--from-installer")
+        if ([Console]::IsInputRedirected -or $env:FPM_NONINTERACTIVE -eq "1") { $setupArgs += "--yes" }
+        if ($env:FPM_NO_MODIFY_PATH -eq "1") { $setupArgs += "--no-modify-path" }
+        & $dest @setupArgs
+        if ($LASTEXITCODE -ne 0) { Write-Host "  fpm setup did not complete; run 'fpm setup' later." -ForegroundColor Yellow }
+    }
+
+    Write-Host ""
+    Write-Host "  fpm is ready: $(& $dest version)" -ForegroundColor Green
+    Write-Host "  Try:  fpm init myproject; cd myproject; fpm install requests"
+    Write-Host "  Open a new terminal if 'fpm' is not found." -ForegroundColor DarkGray
+    Write-Host ""
 }
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Install
-# ─────────────────────────────────────────────────────────────────────────────
-
-if (-not (Test-Path $InstallDir)) {
-    New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
-}
-
-$DestPath = Join-Path $InstallDir $BinaryName
-Move-Item -Path $TempFile -Destination $DestPath -Force
-
-Write-Host "  Installed to $DestPath" -ForegroundColor Green
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Add to PATH
-# ─────────────────────────────────────────────────────────────────────────────
-
-$UserPath = [Environment]::GetEnvironmentVariable("PATH", "User")
-if ($UserPath -notlike "*$InstallDir*") {
-    [Environment]::SetEnvironmentVariable("PATH", "$InstallDir;$UserPath", "User")
-    $env:PATH = "$InstallDir;$env:PATH"
-    Write-Host "  Added to PATH (user environment)" -ForegroundColor Green
-} else {
-    Write-Host "  Already in PATH" -ForegroundColor Green
-}
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Done
-# ─────────────────────────────────────────────────────────────────────────────
-
-Write-Host ""
-Write-Host "  Installation complete!" -ForegroundColor Green
-Write-Host ""
-Write-Host "  Get started:" -ForegroundColor White
-Write-Host "    fpm init myproject" -ForegroundColor DarkGray
-Write-Host "    cd myproject" -ForegroundColor DarkGray
-Write-Host "    fpm install requests" -ForegroundColor DarkGray
-Write-Host ""
-Write-Host "  Run 'fpm --help' for all commands." -ForegroundColor DarkGray
-Write-Host "  Restart your terminal if 'fpm' is not found." -ForegroundColor Yellow
-Write-Host ""
+Install-Fpm
