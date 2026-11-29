@@ -2,6 +2,7 @@ package cli
 
 import (
 	"github.com/Kartikey2011yadav/fpm/internal/config"
+	"github.com/Kartikey2011yadav/fpm/internal/features"
 	fpmlog "github.com/Kartikey2011yadav/fpm/internal/log"
 	"github.com/spf13/cobra"
 )
@@ -70,6 +71,7 @@ func init() {
 
 func Execute() error {
 	rootCmd.Version = Version
+	gateCommands(rootCmd, features.Current())
 	rootCmd.SetVersionTemplate("fpm {{.Version}}\n")
 	rootCmd.Flags().BoolP("version", "v", false, "Print version information")
 

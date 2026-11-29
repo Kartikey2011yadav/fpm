@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/Kartikey2011yadav/fpm/internal/features"
+	"github.com/spf13/cobra"
 )
 
 func init() {
@@ -155,5 +158,86 @@ func TestVersionSubcommand(t *testing.T) {
 	output := buf.String()
 	if !strings.Contains(output, "fpm") {
 		t.Errorf("version subcommand should output 'fpm', got %q", output)
+	}
+}
+
+func TestVersionWritesToStdout(t *testing.T) {
+	var out, errOut bytes.Buffer
+	versionCmd.SetOut(&out)
+	versionCmd.SetErr(&errOut)
+	defer versionCmd.SetOut(nil)
+	defer versionCmd.SetErr(nil)
+	versionCmd.Run(versionCmd, nil)
+	if got, want := out.String(), "fpm "+Version+"\n"; got != want {
+		t.Errorf("stdout = %q, want %q", got, want)
+	}
+	if errOut.Len() != 0 {
+		t.Errorf("stderr should be empty, got %q", errOut.String())
+	}
+}
+
+func TestGateCommands(t *testing.T) {
+	newRoot := func() *cobra.Command {
+		root := &cobra.Command{Use: "fpm", SilenceUsage: true, SilenceErrors: true}
+		for _, n := range []string{"install", "snapshot", "tag", "tool", "audit"} {
+			c := &cobra.Command{Use: n, RunE: func(cmd *cobra.Command, args []string) error { return nil }}
+			c.AddCommand(&cobra.Command{Use: "sub", Run: func(*cobra.Command, []string) {}})
+			root.AddCommand(c)
+		}
+		return root
+	}
+	tests := []struct {
+		name       string
+		enabled    []string
+		hidden     []string
+		visible    []string
+		runDenied  string // command that must fail with a hint
+		runAllowed string
+	}{
+		{"all on", features.Defaults(), nil, []string{"install", "snapshot", "tag", "tool", "audit"}, "", "snapshot"},
+		{"vcs off", []string{"tools", "audit"}, []string{"snapshot", "tag"}, []string{"install", "tool", "audit"}, "snapshot", "tool"},
+		{"only core", nil, []string{"snapshot", "tag", "tool", "audit"}, []string{"install"}, "audit", "install"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := newRoot()
+			gateCommands(root, features.FromIDs(tt.enabled))
+			for _, n := range tt.hidden {
+				if c := findTopLevel(root, n); !c.Hidden {
+					t.Errorf("%s should be hidden", n)
+				}
+			}
+			for _, n := range tt.visible {
+				if c := findTopLevel(root, n); c.Hidden {
+					t.Errorf("%s should be visible", n)
+				}
+			}
+			if tt.runDenied != "" {
+				root.SetArgs([]string{tt.runDenied, "--whatever", "x"})
+				err := root.Execute()
+				if err == nil || !strings.Contains(err.Error(), "fpm features enable") {
+					t.Errorf("denied command error = %v", err)
+				}
+			}
+			root.SetArgs([]string{tt.runAllowed})
+			if err := root.Execute(); err != nil {
+				t.Errorf("allowed command failed: %v", err)
+			}
+		})
+	}
+}
+
+func TestFeaturesCommandsRegistered(t *testing.T) {
+	for _, n := range []string{"features"} {
+		if findTopLevel(rootCmd, n) == nil {
+			t.Errorf("%s missing", n)
+		}
+	}
+	for _, f := range features.Catalogue {
+		for _, c := range f.Commands {
+			if findTopLevel(rootCmd, c) == nil {
+				t.Errorf("catalogue lists %q (feature %s) but no such top-level command exists", c, f.ID)
+			}
+		}
 	}
 }

@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"fmt"
+
 	"github.com/spf13/cobra"
 )
 
@@ -11,7 +13,7 @@ var versionCmd = &cobra.Command{
 	Short:   "Show fpm version",
 	GroupID: "advanced",
 	Run: func(cmd *cobra.Command, args []string) {
-		cmd.Printf("fpm %s\n", Version)
+		fmt.Fprintf(cmd.OutOrStdout(), "fpm %s\n", Version)
 	},
 }
 

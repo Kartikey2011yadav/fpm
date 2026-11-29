@@ -2,28 +2,68 @@
 
 ## Quick Install (Recommended)
 
+macOS / Linux (any POSIX `sh`, including Alpine/busybox):
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Kartikey2011yadav/fpm/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Kartikey2011yadav/fpm/main/install.sh | sh
 ```
 
-This launches an interactive installer with:
-- Platform detection (macOS/Linux, Intel/ARM)
-- Default vs Custom path selection
-- Disk space verification
-- Shell PATH configuration
+Windows (PowerShell 5.1+):
 
-For CI/Docker (non-interactive):
-```bash
-curl -fsSL https://raw.githubusercontent.com/Kartikey2011yadav/fpm/main/install.sh | bash -s -- --yes
+```powershell
+irm https://raw.githubusercontent.com/Kartikey2011yadav/fpm/main/install.ps1 | iex
 ```
 
----
+The installer detects your platform, downloads the release archive, **verifies its SHA256**
+against the release's `checksums.txt` (it refuses to install if verification fails), installs
+the binary and adds it to your `PATH`. It never edits anything outside the install directory
+and your shell profile.
+
+Options (`install.sh`):
+
+| Option | Meaning |
+|--------|---------|
+| `-y`, `--yes` | Non-interactive, recommended defaults |
+| `--version X.Y.Z` | Install a specific version |
+| `--bin-dir DIR` | Install the binary into `DIR` |
+| `--no-modify-path` | Do not edit shell profile files |
+
+```bash
+curl -fsSL .../install.sh | sh -s -- --yes --version 0.3.0 --bin-dir ~/bin
+```
+
+Environment variables (both installers): `FPM_INSTALL_DIR`, `FPM_VERSION`,
+`FPM_RELEASE_BASE_URL` (mirror laid out as `<base>/v<version>/<asset>`, for air-gapped or
+proxied networks), `FPM_API_URL` (latest-version lookup), `FPM_INSECURE_SKIP_VERIFY=1`
+(skips checksum verification; not recommended). PowerShell also honours `FPM_NO_MODIFY_PATH=1`.
+
+### Express or Advanced
+
+After the binary is installed, the setup wizard (`fpm setup`) runs when a terminal is available
+(it re-attaches to `/dev/tty`, so it works under `curl | sh`):
+
+- **Express** — recommended settings, one confirmation.
+- **Advanced** — choose the binary, cache, data, Python, config and tool-bin directories,
+  single- vs multi-user mode, whether to trust the OS certificate store (corporate TLS inspection),
+  and **which features to include**. Unselected feature groups (e.g. the git-like environment
+  version control) are not available in your fpm; `fpm features enable <id>` brings them back.
+
+Non-interactive installs (`--yes`, no terminal, CI) get Express plus any flags, e.g.:
+
+```bash
+curl -fsSL .../install.sh | sh -s -- --yes --cache-dir /data/fpm/cache --no-features vcs,audit
+```
+
+Run `fpm setup` again whenever you want to change your choices.
+
+Update later with `fpm self update` (or `fpm self update --version X.Y.Z`); it verifies the
+checksum and leaves the existing binary untouched if anything fails.
 
 ## All Installation Methods
 
 | Method | Command | Best for |
 |--------|---------|----------|
-| Install script | `curl ... \| bash` | Most users (interactive) |
+| Install script | `curl ... \| sh` / `irm ... \| iex` | Most users |
 | pip | `pip install fpm-cli` | Python developers |
 | Go | `go install .../cmd/fpm@latest` | Go developers |
 | Homebrew | `brew install kartikey2011yadav/tap/fpm` | macOS users |
@@ -38,8 +78,9 @@ curl -fsSL https://raw.githubusercontent.com/Kartikey2011yadav/fpm/main/install.
 pip install fpm-cli
 ```
 
-This installs a thin Python wrapper that automatically downloads the correct
-native binary for your platform. After install, `fpm` is available in your PATH.
+This installs a thin Python wrapper. On first run it downloads the native binary that
+matches the package version, verifies its SHA256, caches it, and then replaces itself with
+the binary (`FPM_RELEASE_BASE_URL` selects a mirror).
 
 Works on: macOS, Linux, Windows (Intel and ARM).
 

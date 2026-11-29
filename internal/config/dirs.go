@@ -6,13 +6,11 @@ import (
 	"runtime"
 )
 
-func CacheDir() string {
-	if v := os.Getenv("FPM_CACHE_DIR"); v != "" {
-		return v
-	}
-	if IsMultiUserMode() {
-		return SharedCacheDir()
-	}
+// Resolution order for every directory: environment variable > user/system
+// config ([paths]) > platform default. The config directory itself cannot be
+// stored in config.toml, so it uses env > "config-dir" pointer file > default.
+
+func DefaultCacheDir() string {
 	switch runtime.GOOS {
 	case "darwin":
 		return filepath.Join(homeDir(), "Library", "Caches", "fpm")
@@ -27,6 +25,23 @@ func CacheDir() string {
 		}
 		return filepath.Join(homeDir(), ".cache", "fpm")
 	}
+}
+
+func CacheDir() string {
+	if v := os.Getenv("FPM_CACHE_DIR"); v != "" {
+		return v
+	}
+	if IsMultiUserMode() {
+		return SharedCacheDir()
+	}
+	b := loadBootstrap()
+	if b.Paths.Cache != "" {
+		return b.Paths.Cache
+	}
+	if b.Cache.Dir != "" {
+		return b.Cache.Dir
+	}
+	return DefaultCacheDir()
 }
 
 func SharedCacheDir() string {
@@ -47,7 +62,10 @@ func SharedCacheDir() string {
 }
 
 func IsMultiUserMode() bool {
-	if v := os.Getenv("FPM_MODE"); v == "multi-user" {
+	if v := os.Getenv("FPM_MODE"); v != "" {
+		return v == "multi-user"
+	}
+	if loadBootstrap().Tool.Mode == "multi-user" {
 		return true
 	}
 	modeFile := filepath.Join(SystemConfigDir(), "mode")
@@ -57,10 +75,7 @@ func IsMultiUserMode() bool {
 	return false
 }
 
-func DataDir() string {
-	if v := os.Getenv("FPM_DATA_DIR"); v != "" {
-		return v
-	}
+func DefaultDataDir() string {
 	switch runtime.GOOS {
 	case "darwin":
 		return filepath.Join(homeDir(), "Library", "Application Support", "fpm")
@@ -77,10 +92,18 @@ func DataDir() string {
 	}
 }
 
-func ConfigDir() string {
-	if v := os.Getenv("FPM_CONFIG_DIR"); v != "" {
+func DataDir() string {
+	if v := os.Getenv("FPM_DATA_DIR"); v != "" {
 		return v
 	}
+	if v := loadBootstrap().Paths.Data; v != "" {
+		return v
+	}
+	return DefaultDataDir()
+}
+
+// DefaultConfigDir is the platform default, ignoring env and the pointer file.
+func DefaultConfigDir() string {
 	switch runtime.GOOS {
 	case "darwin":
 		return filepath.Join(homeDir(), "Library", "Application Support", "fpm")
@@ -95,6 +118,37 @@ func ConfigDir() string {
 		}
 		return filepath.Join(homeDir(), ".config", "fpm")
 	}
+}
+
+const configDirPointer = "config-dir"
+
+func ConfigDir() string {
+	if v := os.Getenv("FPM_CONFIG_DIR"); v != "" {
+		return v
+	}
+	if data, err := os.ReadFile(filepath.Join(DefaultConfigDir(), configDirPointer)); err == nil {
+		if p := trimLine(string(data)); p != "" {
+			return p
+		}
+	}
+	return DefaultConfigDir()
+}
+
+// SetConfigDirPointer records a custom config directory at the default
+// location. Passing the default (or "") removes the pointer.
+func SetConfigDirPointer(dir string) error {
+	def := DefaultConfigDir()
+	ptr := filepath.Join(def, configDirPointer)
+	if dir == "" || filepath.Clean(dir) == filepath.Clean(def) {
+		if err := os.Remove(ptr); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	if err := os.MkdirAll(def, 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(ptr, []byte(dir+"\n"), 0o644)
 }
 
 func SystemConfigDir() string {
@@ -124,6 +178,9 @@ func PythonInstallDir() string {
 	if v := os.Getenv("FPM_PYTHON_INSTALL_DIR"); v != "" {
 		return v
 	}
+	if v := loadBootstrap().Paths.Python; v != "" {
+		return v
+	}
 	return filepath.Join(DataDir(), "python")
 }
 
@@ -131,19 +188,29 @@ func ToolsDir() string {
 	if v := os.Getenv("FPM_TOOL_DIR"); v != "" {
 		return v
 	}
+	if v := loadBootstrap().Paths.Tools; v != "" {
+		return v
+	}
 	return filepath.Join(DataDir(), "tools")
 }
 
-func BinDir() string {
-	if v := os.Getenv("FPM_TOOL_BIN_DIR"); v != "" {
-		return v
-	}
+func DefaultBinDir() string {
 	switch runtime.GOOS {
 	case "windows":
 		return filepath.Join(DataDir(), "bin")
 	default:
 		return filepath.Join(homeDir(), ".local", "bin")
 	}
+}
+
+func BinDir() string {
+	if v := os.Getenv("FPM_TOOL_BIN_DIR"); v != "" {
+		return v
+	}
+	if v := loadBootstrap().Paths.ToolBin; v != "" {
+		return v
+	}
+	return DefaultBinDir()
 }
 
 func CredentialsDir() string {
@@ -159,4 +226,11 @@ func homeDir() string {
 		return "."
 	}
 	return h
+}
+
+func trimLine(s string) string {
+	for len(s) > 0 && (s[len(s)-1] == '\n' || s[len(s)-1] == '\r' || s[len(s)-1] == ' ') {
+		s = s[:len(s)-1]
+	}
+	return s
 }

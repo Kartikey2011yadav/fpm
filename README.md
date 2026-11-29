@@ -136,6 +136,13 @@ $ fpm branch switch experiment
 $ fpm bisect start                    # find breaking change
 ```
 
+### Pick Only the Features You Need
+
+The installer (or `fpm setup --advanced`) lets you choose which feature groups to
+include: environment version control (`vcs`), tool manager, vulnerability audit,
+build & publish, pip compatibility. Unselected features vanish from `--help`; turn
+them back on any time with `fpm features enable <id>`. Core is always available.
+
 ### Intelligent Error Messages
 
 ```bash
@@ -151,8 +158,9 @@ $ fpm install request
 ## Install
 
 ```bash
-# Interactive installer (recommended, verifies SHA256)
-curl -fsSL https://raw.githubusercontent.com/Kartikey2011yadav/fpm/main/install.sh | bash
+# Installer (recommended): verifies SHA256, then runs the setup wizard
+#   Express = recommended settings | Advanced = choose directories + features
+curl -fsSL https://raw.githubusercontent.com/Kartikey2011yadav/fpm/main/install.sh | sh
 
 # Windows PowerShell
 irm https://raw.githubusercontent.com/Kartikey2011yadav/fpm/main/install.ps1 | iex
@@ -236,6 +244,9 @@ fpm list -a                          # see ALL packages (pip, conda, etc.)
 | `fpm cache gc`             | Remove unused packages                  |
 | `fpm repair`               | Diagnose + fix issues                   |
 | `fpm config show`          | Display all settings                    |
+| `fpm setup`                | Express/Advanced setup: dirs, features  |
+| `fpm features list`        | Show optional features and their state  |
+| `fpm features enable/disable <id>` | Turn a feature group on or off  |
 | `fpm self update`          | Update fpm to latest (SHA256 verified)  |
 | `fpm completion [shell]`   | Generate shell completions (bash/zsh/fish/powershell) |
 | `fpm docs [topic]`         | Open docs in browser or show topic help |
@@ -272,6 +283,19 @@ allow-insecure-host = ["internal-pypi.corp.example.com"]
 
 [log]
 level = "off"                   # debug | info | warn | error | off
+```
+
+User config (`fpm setup` writes these; env vars still win):
+
+```toml
+[paths]                         # omit a key to use the platform default
+cache = "/data/fpm/cache"
+data = "/data/fpm/data"
+python = "/data/fpm/python"
+tool-bin = "/home/me/.local/bin"
+
+[features]
+enabled = ["core", "tools", "build"]   # absent = recommended set (all features)
 ```
 
 **Priority** (highest wins): CLI flags > env vars > project fpm.toml > user

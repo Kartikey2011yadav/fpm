@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Kartikey2011yadav/fpm/internal/config"
+	"github.com/Kartikey2011yadav/fpm/internal/features"
 )
 
 type Operation string
@@ -40,6 +41,9 @@ func journalPath(envPath string) string {
 }
 
 func Record(envPath string, op Operation, packages []string, message string) {
+	if !features.Enabled("vcs") {
+		return
+	}
 	path := journalPath(envPath)
 	os.MkdirAll(filepath.Dir(path), 0755) // journal is always user-local
 

@@ -202,7 +202,45 @@ Show detailed package information.
 
 ### `fpm self update`
 
-Update fpm to the latest version.
+Update fpm to the latest release (or `--version X.Y.Z`). Downloads the release archive,
+verifies its SHA256 against `checksums.txt`, extracts the binary and replaces the running
+one atomically. On any failure the existing binary is left untouched. `FPM_RELEASE_BASE_URL`
+and `FPM_API_URL` select a mirror.
+
+### `fpm setup`
+
+Configure fpm interactively. **Express** applies recommended settings; **Advanced** asks for
+the binary, cache, data, Python, config and tool-bin directories, multi-user mode, system
+certificate trust and the feature checklist. Choices are saved to the user `config.toml`
+(`[paths]`, `[features]`, `[network]`, `[tool]`) and an `install-receipt.json`. Re-run any time.
+
+| Flag | Meaning |
+|------|---------|
+| `-y, --yes` | No questions: recommended settings plus the flags below |
+| `--express` / `--advanced` | Skip the mode question |
+| `--bin-dir`, `--cache-dir`, `--data-dir`, `--config-dir`, `--tool-bin-dir`, `--python-dir` | Set a directory (its question is skipped in Advanced) |
+| `--features a,b` / `--no-features a,b` | Choose features (`core` is always on) |
+| `--system-certs` | Trust the OS certificate store |
+| `--multi-user` | Use a shared cache |
+| `--from-installer`, `--no-modify-path` | Used by `install.sh` / `install.ps1` |
+
+Without a terminal, setup behaves as `--yes`.
+
+### `fpm features`
+
+`fpm features list [--json]` shows every feature group and whether it is on.
+`fpm features enable <id>...`, `fpm features disable <id>...`, `fpm features reset`.
+
+| Id | Commands |
+|----|----------|
+| `core` (always on) | install, remove, list, lock, sync, venv, run, init, cache, config, python, self, setup, features, completion, docs, repair, tree, mark, autoremove, version |
+| `vcs` | snapshot, branch, tag, stash, revert, cherry-pick, bisect, blame, log, status, operation journal |
+| `tools` | tool |
+| `audit` | audit |
+| `build` | build, publish |
+| `pip-compat` | pip |
+
+A disabled command is hidden from `--help` and prints how to re-enable it. No data is deleted.
 
 ### `fpm version`
 

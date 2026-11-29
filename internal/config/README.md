@@ -32,3 +32,11 @@ Configuration parsing and management with hierarchical override support.
 | Windows  | `%LOCALAPPDATA%\fpm\cache` | `%LOCALAPPDATA%\fpm\data`           | `%APPDATA%\fpm`                     |
 
 All paths are overridable via `FPM_CACHE_DIR`, `FPM_DATA_DIR`, `FPM_CONFIG_DIR`.
+
+## Paths and features
+
+`[paths]` (`cache`, `data`, `tools`, `python`, `tool-bin`) and `[features] enabled` live in the user
+`config.toml`. `CacheDir()/DataDir()/BinDir()/ToolsDir()/PythonInstallDir()` resolve
+env var > `[paths]` > platform default, and are the single source of truth; the config file is
+re-read automatically when it changes. `UpdateUserConfig` edits the user file programmatically
+(comments are not preserved). `SetConfigDirPointer` relocates the config directory.

@@ -49,3 +49,8 @@ pip-package/fpm_pkg/__pycache__/
 ./aw/
 ./docs/specs/
 .
+
+# python build artifacts
+build/
+*.egg-info/
+__pycache__/

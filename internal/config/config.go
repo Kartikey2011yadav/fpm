@@ -17,6 +17,8 @@ type Config struct {
 	Indexes   []IndexConfig   `toml:"index"`
 	Network   NetworkConfig   `toml:"network"`
 	Log       LogConfig       `toml:"log"`
+	Paths     PathsConfig     `toml:"paths"`
+	Features  FeaturesConfig  `toml:"features"`
 }
 
 type ProjectConfig struct {

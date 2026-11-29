@@ -115,6 +115,32 @@ Priority (highest wins):
 | Tool binaries     | `$FPM_TOOL_BIN_DIR` or `~/.local/bin/`          | Tool executables (in PATH)             |
 | Credentials       | `$FPM_CREDENTIALS_DIR` or `<data>/credentials/` | Stored auth credentials                |
 
+### Setting directories persistently
+
+`fpm setup` (or editing `config.toml`) stores custom locations under `[paths]`:
+
+```toml
+[paths]
+cache = "/data/fpm/cache"      # also accepted: [cache] dir = ...
+data = "/data/fpm/data"
+tools = "/data/fpm/tools"
+python = "/data/fpm/python"
+tool-bin = "/home/me/.local/bin"
+```
+
+Order: environment variable > `[paths]` (user over system config) > platform default.
+The config directory itself is resolved as `FPM_CONFIG_DIR` > a one-line `config-dir` pointer
+file in the default config location (written by `fpm setup --config-dir`) > platform default.
+
+### Features
+
+```toml
+[features]
+enabled = ["core", "tools", "build"]   # absent = all recommended features
+```
+
+See `fpm features list`. Unknown ids are ignored so a newer config never breaks an older fpm.
+
 ### Directory Override Environment Variables
 
 | Variable                 | Default              | Purpose                      |

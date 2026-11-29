@@ -28,6 +28,9 @@ Each command has two files:
 | `build.go`    | `fpm build`    | Build wheel/sdist          |
 | `publish.go`  | `fpm publish`  | Upload to PyPI             |
 | `pip.go`      | `fpm pip`      | pip compatibility layer    |
+| `setup.go`    | `fpm setup`    | Express/Advanced setup wizard |
+| `features.go` | `fpm features` | Enable/disable feature groups; command gating |
+| `self.go`     | `fpm self`     | Self update (via `internal/selfupdate`) |
 | `tool.go`     | `fpm tool`     | Tool management            |
 
 ## Global Flags
