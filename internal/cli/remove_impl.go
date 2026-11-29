@@ -9,6 +9,7 @@ import (
 
 	"github.com/Kartikey2011yadav/fpm/internal/depgraph"
 	"github.com/Kartikey2011yadav/fpm/internal/env"
+	"github.com/Kartikey2011yadav/fpm/internal/installer"
 	"github.com/Kartikey2011yadav/fpm/internal/journal"
 	"github.com/Kartikey2011yadav/fpm/internal/pep508"
 	"github.com/Kartikey2011yadav/fpm/internal/python"
@@ -412,24 +413,12 @@ func readPackageDeps(distInfoPath string) []string {
 
 func uninstallPackage(sitePackages string, name types.PackageName, force ...bool) error {
 	forceRemove := len(force) > 0 && force[0]
-	// Find the dist-info directory
-	entries, err := os.ReadDir(sitePackages)
-	if err != nil {
+	if _, err := os.ReadDir(sitePackages); err != nil {
 		return fmt.Errorf("cannot read %s: %w", sitePackages, err)
 	}
 
 	normalized := strings.ReplaceAll(name.Normalized(), "-", "_")
-	var distInfoDir string
-	for _, entry := range entries {
-		if !entry.IsDir() || !strings.HasSuffix(entry.Name(), ".dist-info") {
-			continue
-		}
-		entryNorm := strings.ToLower(strings.ReplaceAll(entry.Name(), "-", "_"))
-		if strings.HasPrefix(entryNorm, normalized+"_") || strings.HasPrefix(entryNorm, normalized+"-") {
-			distInfoDir = filepath.Join(sitePackages, entry.Name())
-			break
-		}
-	}
+	distInfoDir := findDistInfo(sitePackages, name)
 
 	if distInfoDir == "" {
 		return fmt.Errorf("package not found in %s", sitePackages)
@@ -450,6 +439,9 @@ func uninstallPackage(sitePackages string, name types.PackageName, force ...bool
 			}
 		}
 	}
+
+	// Remove launchers fpm generated for this package (never ones another tool wrote).
+	installer.RemoveScripts(distInfoDir, binDirForSitePackages(sitePackages))
 
 	// Read RECORD file to get list of installed files
 	recordPath := filepath.Join(distInfoDir, "RECORD")
@@ -496,4 +488,14 @@ func parseRecord(recordPath string) ([]string, error) {
 		}
 	}
 	return files, nil
+}
+
+// binDirForSitePackages maps .../lib/pythonX.Y/site-packages (or Windows
+// ...\Lib\site-packages) to the sibling bin/Scripts directory.
+func binDirForSitePackages(sitePackages string) string {
+	parent := filepath.Dir(sitePackages)
+	if strings.EqualFold(filepath.Base(parent), "Lib") {
+		return filepath.Join(filepath.Dir(parent), "Scripts")
+	}
+	return filepath.Join(filepath.Dir(filepath.Dir(parent)), "bin")
 }

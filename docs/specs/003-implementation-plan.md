@@ -27,7 +27,7 @@ change, docs (module README + root README + CLI table) updated, `go vet ./...` c
 
 ## Phase 2 — Correct resolver foundations (~4–5 days, prerequisite for layers)
 
-**Status:** items 1-3 and the lockfile half of 4 are done (`internal/resolver`, `internal/env/requires.go`, `internal/lock.Merge`, `internal/cli/install_e2e_test.go`). Remaining: PEP 658 metadata (avoid full wheel downloads), console-script generation + Windows launcher, exact-name uninstall, `fpm check`.
+**Status: complete.** Backtracking resolver + installed-aware conflicts, PEP 658 metadata + Requires-Python, lockfile merge, console scripts (+ Windows launcher), exact-name dist-info matching, `fpm check`. Tests: `internal/resolver`, `internal/installer`, `internal/cli/install_e2e_test.go` (fake PyPI end to end).
 
 1. Fake PyPI index test harness (`internal/testutil/pypi`).
 2. Resolver: backtracking, extras, real marker env, Requires-Python, metadata via PEP 658 / range requests (avoid full wheel download), tests.

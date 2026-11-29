@@ -11,6 +11,7 @@ import (
 	"github.com/Kartikey2011yadav/fpm/internal/config"
 	"github.com/Kartikey2011yadav/fpm/internal/pep440"
 	"github.com/Kartikey2011yadav/fpm/internal/pep508"
+	"github.com/Kartikey2011yadav/fpm/internal/platform"
 	"github.com/Kartikey2011yadav/fpm/pkg/types"
 )
 
@@ -406,4 +407,36 @@ func mustVer(s string) pep440.Version {
 		panic(err)
 	}
 	return v
+}
+
+func name(s string) types.PackageName { return types.NewPackageName(s) }
+
+func platformTags() *platform.TagSet { return platform.GenerateTags("311", platform.Current()) }
+
+func TestCheckInstalled(t *testing.T) {
+	env := DefaultMarkerEnvironment("3.11")
+	tests := []struct {
+		name      string
+		installed []Installed
+		want      []string
+	}{
+		{"consistent", []Installed{inst(t, "x", "1.0", "y==1.0"), inst(t, "y", "1.0")}, nil},
+		{"missing dependency", []Installed{inst(t, "x", "1.0", "y")}, []string{"x 1.0 requires y, which is not installed"}},
+		{"version conflict", []Installed{inst(t, "x", "1.0", "y==1.0"), inst(t, "y", "2.0")}, []string{"x 1.0 requires y==1.0, but y 2.0 is installed"}},
+		{"markers that do not apply are ignored", []Installed{inst(t, "x", "1.0", `win; sys_platform == "plan9"`, `old; python_version < "3.8"`)}, nil},
+		{"extras-only requirements are ignored", []Installed{inst(t, "x", "1.0", `fast; extra == "speed"`)}, nil},
+		{"name normalisation", []Installed{inst(t, "x", "1.0", "Foo_Bar>=1"), inst(t, "foo-bar", "1.2")}, nil},
+		{"sorted output", []Installed{inst(t, "b", "1", "m"), inst(t, "a", "1", "n")}, []string{"a 1 requires n, which is not installed", "b 1 requires m, which is not installed"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []string
+			for _, p := range CheckInstalled(tt.installed, env) {
+				got = append(got, p.String())
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
 }

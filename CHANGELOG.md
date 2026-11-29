@@ -22,9 +22,16 @@ All notable changes to fpm will be documented in this file.
 - `fpm install` says "Requirements already satisfied" instead of reinstalling.
 
 ### Fixed
+- **Console scripts were never created** by `fpm install`; entry points (`black`, `pytest`, ...) now get launchers in the
+  venv `bin`/`Scripts`, removed again by `fpm remove` (only launchers fpm itself wrote). Windows launchers are real
+  `.cmd` + script files instead of batch text in a `.exe`.
+- **`foo` could match `foo_bar`** when removing a package or marking it as installed by fpm; dist-info names are now matched exactly.
 - **`fpm.lock` was overwritten** with only the packages installed in that run, dropping everything else; it is now merged.
 
 ### Added
+- `fpm check`: report missing or incompatible requirements across the installed environment (`--json` supported)
+- The resolver fetches package metadata via PEP 658 (`<wheel>.metadata`, a few KB) instead of downloading whole wheels,
+  and honours each file's `Requires-Python`
 - `[network] ca-bundle` / `FPM_CA_BUNDLE` / `fpm setup --ca-bundle`: extra CA certificates (corporate TLS inspection) added to the system roots; replaces the never-implemented `system-certs`
 - **`fpm setup`** wizard with Express and Advanced modes (directories, multi-user, system certs, features);
   `install.sh`/`install.ps1` hand over to it and it works under `curl | sh` via `/dev/tty`

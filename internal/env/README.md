@@ -28,5 +28,6 @@ heuristics.
 ## Files
 
 - `scanner.go` — scan site-packages, parse .dist-info/METADATA
+- `requires.go` — `ReadRequires` reads Requires-Dist from an installed dist-info (feeds the resolver and `fpm check`)
 - `crossmanager.go` — conflict detection, user prompts, policies
 - `pth.go` — .pth file generation for path precedence layering

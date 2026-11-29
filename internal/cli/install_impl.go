@@ -20,6 +20,7 @@ import (
 	"github.com/Kartikey2011yadav/fpm/internal/depgraph"
 	"github.com/Kartikey2011yadav/fpm/internal/env"
 	"github.com/Kartikey2011yadav/fpm/internal/fs"
+	"github.com/Kartikey2011yadav/fpm/internal/installer"
 	"github.com/Kartikey2011yadav/fpm/internal/journal"
 	"github.com/Kartikey2011yadav/fpm/internal/lock"
 	fpmlog "github.com/Kartikey2011yadav/fpm/internal/log"
@@ -68,12 +69,14 @@ func runInstall(cmd *cobra.Command, args []string) error {
 
 	var targetSitePackages string
 	var targetBinDir string
+	var targetPython string
 	var envPath string
 
 	if activeVenv != nil && !flagSystem {
 		// Install into local venv
 		targetSitePackages = activeVenv.SitePackages
 		targetBinDir = activeVenv.BinDir
+		targetPython = activeVenv.PythonPath
 		envPath = activeVenv.Path
 	} else if activeVenv == nil && !flagSystem {
 		// No venv and no --system flag: error (like uv)
@@ -100,6 +103,7 @@ func runInstall(cmd *cobra.Command, args []string) error {
 			}
 		}
 		targetBinDir = interp.BinDir()
+		targetPython = interp.Path
 		envPath = "global:" + interp.Path
 		if flagSystem && activeVenv != nil {
 			fmt.Printf("  \033[33m●\033[0m Installing to system Python (--system flag)\n")
@@ -141,8 +145,6 @@ func runInstall(cmd *cobra.Command, args []string) error {
 	if scanResult == nil {
 		scanResult = &env.ScanResult{}
 	}
-
-	_ = targetBinDir
 
 	resolveStart := time.Now()
 	fmt.Printf("\033[1m  Resolving %d package(s)...\033[0m", len(requirements))
@@ -333,18 +335,12 @@ func runInstall(cmd *cobra.Command, args []string) error {
 
 	// Swap succeeded — write INSTALLER markers
 	for _, sp := range stagedPackages {
-		pkgNorm := strings.ReplaceAll(sp.pkg.Name.Normalized(), "-", "_")
-		spEntries, _ := os.ReadDir(targetSitePackages)
-		for _, entry := range spEntries {
-			name := entry.Name()
-			if !strings.HasSuffix(name, ".dist-info") {
-				continue
-			}
-			entryNorm := strings.ToLower(strings.ReplaceAll(name, "-", "_"))
-			if strings.HasPrefix(entryNorm, pkgNorm+"_") || strings.HasPrefix(entryNorm, pkgNorm+"-") {
-				installerPath := filepath.Join(targetSitePackages, name, "INSTALLER")
-				os.WriteFile(installerPath, []byte("fpm\n"), 0644)
-				break
+		if distInfo := findDistInfo(targetSitePackages, sp.pkg.Name); distInfo != "" {
+			os.WriteFile(filepath.Join(distInfo, "INSTALLER"), []byte("fpm\n"), 0644)
+			if targetBinDir != "" && targetPython != "" {
+				if _, serr := installer.InstallScripts(distInfo, targetBinDir, targetPython); serr != nil {
+					fmt.Printf("  \033[33m●\033[0m %s: could not create command-line launchers: %v\n", sp.pkg.Name.Raw(), serr)
+				}
 			}
 		}
 

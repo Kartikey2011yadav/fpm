@@ -68,8 +68,8 @@ func New(opts ResolverOptions) *Resolver {
 	}
 	provider := opts.Provider
 	if provider == nil && opts.Client != nil {
-		short, _ := normalizePython(pyVer)
-		provider = newRegistryProvider(opts.Client, platform.GenerateTags(strings.ReplaceAll(short, ".", ""), platform.Current()))
+		short, full := normalizePython(pyVer)
+		provider = newRegistryProvider(opts.Client, platform.GenerateTags(strings.ReplaceAll(short, ".", ""), platform.Current()), full)
 	}
 	ctx := opts.Context
 	if ctx == nil {

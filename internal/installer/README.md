@@ -21,5 +21,5 @@ Package installation and uninstallation engine.
 
 - `install.go` — wheel installation from CAS
 - `uninstall.go` — package removal via RECORD
-- `scripts.go` — console_script wrapper generation
+- `scripts.go` — console_script launcher generation (`InstallScripts`) and removal (`RemoveScripts`). Launchers carry an `fpm-console-script` marker so uninstall never deletes launchers written by other tools; Unix launchers use the venv's Python, Windows gets `name.cmd` + `name-script.py`
 - `editable.go` — editable/development installs

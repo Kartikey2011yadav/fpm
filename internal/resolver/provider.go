@@ -1,8 +1,10 @@
 package resolver
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"html"
 	"os"
 	"path/filepath"
 	"sync"
@@ -35,15 +37,16 @@ type Provider interface {
 
 // registryProvider resolves against a PyPI-style index via client.RegistryClient.
 type registryProvider struct {
-	client *client.RegistryClient
-	tagSet *platform.TagSet
+	client     *client.RegistryClient
+	tagSet     *platform.TagSet
+	pythonFull string // e.g. "3.11.0", for Requires-Python filtering
 
 	mu   sync.Mutex
 	deps map[string][]pep508.Requirement
 }
 
-func newRegistryProvider(c *client.RegistryClient, tagSet *platform.TagSet) *registryProvider {
-	return &registryProvider{client: c, tagSet: tagSet, deps: map[string][]pep508.Requirement{}}
+func newRegistryProvider(c *client.RegistryClient, tagSet *platform.TagSet, pythonFull string) *registryProvider {
+	return &registryProvider{client: c, tagSet: tagSet, pythonFull: pythonFull, deps: map[string][]pep508.Requirement{}}
 }
 
 func (p *registryProvider) Candidates(ctx context.Context, name types.PackageName) ([]Candidate, error) {
@@ -63,6 +66,9 @@ func (p *registryProvider) Candidates(ctx context.Context, name types.PackageNam
 		}
 		whl, err := wheel.ParseFilename(f.Filename)
 		if err != nil {
+			continue
+		}
+		if !p.pythonAllowed(f.RequiresPython) {
 			continue
 		}
 		ok, priority := p.tagSet.Compatible(whl.Tags())
@@ -95,6 +101,18 @@ func (p *registryProvider) Dependencies(ctx context.Context, name types.PackageN
 	if !ok || file.URL == "" {
 		return nil, nil
 	}
+	// Prefer the standalone metadata file (PEP 658): a few KB instead of the whole wheel.
+	if file.HasCoreMetadata() {
+		if raw, ferr := p.client.FetchMetadata(ctx, file); ferr == nil {
+			if meta, perr := wheel.ParseMetadata(bytes.NewReader(raw)); perr == nil {
+				deps := parseRequiresDist(meta.RequiresDist)
+				p.mu.Lock()
+				p.deps[key] = deps
+				p.mu.Unlock()
+				return deps, nil
+			}
+		}
+	}
 	tmpDir, err := os.MkdirTemp("", "fpm-metadata-*")
 	if err != nil {
 		return nil, err
@@ -108,14 +126,36 @@ func (p *registryProvider) Dependencies(ctx context.Context, name types.PackageN
 	if err != nil {
 		return nil, fmt.Errorf("reading metadata of %s: %w", file.Filename, err)
 	}
-	var deps []pep508.Requirement
-	for _, s := range meta.RequiresDist {
-		if r, perr := pep508.ParseRequirement(s); perr == nil {
-			deps = append(deps, r)
-		}
-	}
+	deps := parseRequiresDist(meta.RequiresDist)
 	p.mu.Lock()
 	p.deps[key] = deps
 	p.mu.Unlock()
 	return deps, nil
+}
+
+func parseRequiresDist(lines []string) []pep508.Requirement {
+	var deps []pep508.Requirement
+	for _, s := range lines {
+		if r, err := pep508.ParseRequirement(s); err == nil {
+			deps = append(deps, r)
+		}
+	}
+	return deps
+}
+
+// pythonAllowed applies a file's Requires-Python to the target interpreter.
+// Unparseable or empty specifiers never exclude a file.
+func (p *registryProvider) pythonAllowed(requiresPython string) bool {
+	if requiresPython == "" || p.pythonFull == "" {
+		return true
+	}
+	specs, err := pep440.ParseSpecifiers(html.UnescapeString(requiresPython))
+	if err != nil {
+		return true
+	}
+	v, err := pep440.Parse(p.pythonFull)
+	if err != nil {
+		return true
+	}
+	return specs.Contains(v)
 }

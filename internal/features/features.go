@@ -25,7 +25,7 @@ type Feature struct {
 // Catalogue lists every feature in display order.
 var Catalogue = []Feature{
 	{ID: Core, Name: "Core", Locked: true, Default: true,
-		Description: "install, remove, list, lock, sync, venv, run, init, cache, config, python, self, completion, docs, repair, tree, setup, features",
+		Description: "install, remove, list, check, lock, sync, venv, run, init, cache, config, python, self, completion, docs, repair, tree, setup, features",
 		Commands:    nil},
 	{ID: "vcs", Name: "Environment version control", Default: true,
 		Description: "git-like workflow: snapshot, branch, tag, stash, revert, cherry-pick, bisect, blame, log, status, and the operation journal",

@@ -59,6 +59,22 @@ Sync environment to match lockfile exactly.
 
 Generate or update fpm.lock from pyproject.toml.
 
+### `fpm check`
+
+Verify that every installed package's requirements are met by what is installed. Reports requirements
+that are **missing** or at an **incompatible version** (markers are evaluated for the target Python and
+platform; extras-only requirements are ignored). Exits non-zero when problems are found; `--json` prints
+them as a list. Use `--system` for the system Python.
+
+```
+$ fpm check
+Found 1 problem(s):
+  - x 1.0 requires y==1.0, but y 2.0 is installed
+```
+
+`fpm install` runs the same consistency logic up front: an install that would break an installed
+package is refused with a `Dependency conflict` naming the installed dependent.
+
 ### `fpm tree`
 
 Display dependency tree.

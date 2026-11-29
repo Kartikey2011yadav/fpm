@@ -202,8 +202,25 @@ type SimpleFile struct {
 	RequiresPython string            `json:"requires-python"`
 	Yanked         interface{}       `json:"yanked"`
 	CoreMetadata   interface{}       `json:"core-metadata"`
+	DistInfoMeta   interface{}       `json:"dist-info-metadata"` // pre-PEP 714 name
 	Size           int64             `json:"size"`
 	UploadTime     string            `json:"upload-time"`
+}
+
+// HasCoreMetadata reports whether the index serves <file>.metadata (PEP 658/714).
+func (f SimpleFile) HasCoreMetadata() bool {
+	for _, v := range []interface{}{f.CoreMetadata, f.DistInfoMeta} {
+		switch t := v.(type) {
+		case nil:
+		case bool:
+			if t {
+				return true
+			}
+		default:
+			return true // a hash table means "available"
+		}
+	}
+	return false
 }
 
 func (f SimpleFile) IsYanked() bool {
@@ -301,6 +318,28 @@ func (c *RegistryClient) fetchFromIndex(ctx context.Context, index config.IndexC
 	}
 
 	return &detail, nil
+}
+
+// FetchMetadata downloads the standalone METADATA of a file (PEP 658) without
+// fetching the wheel itself.
+func (c *RegistryClient) FetchMetadata(ctx context.Context, file SimpleFile) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", file.URL+".metadata", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "fpm/0.1.0")
+
+	c.semaphore <- struct{}{}
+	resp, err := c.doWithRetry(req)
+	<-c.semaphore
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d fetching metadata for %s", resp.StatusCode, file.Filename)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, maxMetadataSize))
 }
 
 func (c *RegistryClient) DownloadWheel(ctx context.Context, file SimpleFile, destPath string) error {

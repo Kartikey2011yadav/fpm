@@ -23,11 +23,15 @@ type fakePyPI struct {
 	srv    *httptest.Server
 	wheels map[string][]byte           // filename -> bytes
 	index  map[string][]map[string]any // project -> files
+
+	metadata  map[string]string // filename -> METADATA, served as <file>.metadata (PEP 658)
+	entry     map[string]string // project -> entry_points.txt
+	wheelHits int               // wheel downloads served
 }
 
 func newFakePyPI(t *testing.T) *fakePyPI {
 	t.Helper()
-	f := &fakePyPI{wheels: map[string][]byte{}, index: map[string][]map[string]any{}}
+	f := &fakePyPI{wheels: map[string][]byte{}, index: map[string][]map[string]any{}, metadata: map[string]string{}, entry: map[string]string{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/simple/", func(w http.ResponseWriter, r *http.Request) {
 		name := strings.Trim(strings.TrimPrefix(r.URL.Path, "/simple/"), "/")
@@ -40,7 +44,19 @@ func newFakePyPI(t *testing.T) *fakePyPI {
 		json.NewEncoder(w).Encode(map[string]any{"meta": map[string]string{"api-version": "1.0"}, "name": name, "files": files})
 	})
 	mux.HandleFunc("/files/", func(w http.ResponseWriter, r *http.Request) {
-		data, ok := f.wheels[strings.TrimPrefix(r.URL.Path, "/files/")]
+		file := strings.TrimPrefix(r.URL.Path, "/files/")
+		if fn, isMeta := strings.CutSuffix(file, ".metadata"); isMeta {
+			if m, ok := f.metadata[fn]; ok {
+				w.Write([]byte(m))
+				return
+			}
+			http.NotFound(w, r)
+			return
+		}
+		data, ok := f.wheels[file]
+		if ok {
+			f.wheelHits++
+		}
 		if !ok {
 			http.NotFound(w, r)
 			return
@@ -73,16 +89,22 @@ func (f *fakePyPI) add(t *testing.T, name, version string, requires ...string) {
 		w, _ := zw.Create(fname)
 		w.Write([]byte(body))
 	}
+	if ep := f.entry[name]; ep != "" {
+		w, _ := zw.Create(distInfo + "/entry_points.txt")
+		w.Write([]byte(ep))
+	}
 	zw.Close()
 
 	filename := fmt.Sprintf("%s-%s-py3-none-any.whl", norm, version)
 	f.wheels[filename] = buf.Bytes()
+	f.metadata[filename] = meta
 	sum := sha256.Sum256(buf.Bytes())
 	proj := strings.ToLower(strings.ReplaceAll(name, "_", "-"))
 	f.index[proj] = append(f.index[proj], map[string]any{
-		"filename": filename,
-		"url":      f.srv.URL + "/files/" + filename,
-		"hashes":   map[string]string{"sha256": hex.EncodeToString(sum[:])},
+		"filename":      filename,
+		"url":           f.srv.URL + "/files/" + filename,
+		"hashes":        map[string]string{"sha256": hex.EncodeToString(sum[:])},
+		"core-metadata": true,
 	})
 }
 
@@ -205,4 +227,110 @@ func TestInstallEndToEnd(t *testing.T) {
 			t.Fatalf("already-satisfied install failed: %v", err)
 		}
 	})
+}
+
+func TestInstallCreatesLaunchersAndRemoveDeletesThem(t *testing.T) {
+	if runtimeIsWindows() {
+		t.Skip("Unix launcher layout")
+	}
+	idx := newFakePyPI(t)
+	idx.entry["tool"] = "[console_scripts]\ntoolcmd = tool:main\n"
+	idx.add(t, "tool", "1.0")
+	sp := project(t, idx)
+	bin := filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(sp))), "bin")
+
+	if err := installPkgs("tool"); err != nil {
+		t.Fatal(err)
+	}
+	launcher := filepath.Join(bin, "toolcmd")
+	data, err := os.ReadFile(launcher)
+	if err != nil {
+		t.Fatalf("console script not created: %v", err)
+	}
+	if !strings.Contains(string(data), "from tool import main") {
+		t.Errorf("launcher content:\n%s", data)
+	}
+	if st, _ := os.Stat(launcher); st.Mode()&0o111 == 0 {
+		t.Error("launcher not executable")
+	}
+
+	if err := runRemove(removeCmd, []string{"tool"}); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+	if _, err := os.Stat(launcher); err == nil {
+		t.Error("launcher should be removed with the package")
+	}
+	if installedVersion(t, sp, "tool") != "" {
+		t.Error("tool still installed")
+	}
+}
+
+func TestRemoveDoesNotTouchSimilarlyNamedPackage(t *testing.T) {
+	if runtimeIsWindows() {
+		t.Skip("Unix layout")
+	}
+	idx := newFakePyPI(t)
+	idx.add(t, "foo", "1.0")
+	idx.add(t, "foo-bar", "2.0")
+	sp := project(t, idx)
+	if err := installPkgs("foo", "foo-bar"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runRemove(removeCmd, []string{"foo"}); err != nil {
+		t.Fatal(err)
+	}
+	if installedVersion(t, sp, "foo") != "" {
+		t.Error("foo should be gone")
+	}
+	if got := installedVersion(t, sp, "foo_bar"); got != "2.0" {
+		t.Errorf("foo_bar was damaged by removing foo: %q", got)
+	}
+}
+
+func TestInstallUsesStandaloneMetadata(t *testing.T) {
+	if runtimeIsWindows() {
+		t.Skip("Unix layout")
+	}
+	idx := newFakePyPI(t)
+	idx.add(t, "a", "1.0", "b>=1")
+	idx.add(t, "b", "1.0")
+	project(t, idx)
+	if err := installPkgs("a"); err != nil {
+		t.Fatal(err)
+	}
+	// Each wheel is downloaded once to install; resolving must not add extra downloads for metadata.
+	if idx.wheelHits != 2 {
+		t.Errorf("wheel downloads = %d, want 2 (metadata should come from .metadata files)", idx.wheelHits)
+	}
+}
+
+func TestCheckCommandReportsBrokenEnvironment(t *testing.T) {
+	if runtimeIsWindows() {
+		t.Skip("Unix layout")
+	}
+	idx := newFakePyPI(t)
+	idx.add(t, "x", "1.0", "y==1.0")
+	idx.add(t, "y", "1.0")
+	sp := project(t, idx)
+	if err := installPkgs("x"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runCheck(checkCmd, nil); err != nil {
+		t.Fatalf("healthy environment reported problems: %v", err)
+	}
+
+	// Simulate something else (pip, a manual copy) changing y underneath x.
+	if err := os.Rename(filepath.Join(sp, "y-1.0.dist-info"), filepath.Join(sp, "y-2.0.dist-info")); err != nil {
+		t.Fatal(err)
+	}
+	meta := filepath.Join(sp, "y-2.0.dist-info", "METADATA")
+	os.Remove(meta) // replace, don't write through a link into the cache
+	if err := os.WriteFile(meta, []byte("Metadata-Version: 2.1\nName: y\nVersion: 2.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := runCheck(checkCmd, nil)
+	var fe *fpmErrors.FpmError
+	if !errors.As(err, &fe) || !strings.Contains(fe.Message, "1 broken requirement") {
+		t.Fatalf("want broken-requirement error, got %v", err)
+	}
 }

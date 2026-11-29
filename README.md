@@ -196,6 +196,7 @@ fpm list -a                          # see ALL packages (pip, conda, etc.)
 | `fpm install <pkg>`          | Install packages (alias: `add`)                       |
 | `fpm remove <pkg>`           | Remove (aliases: `uninstall`, `rm`, flags: `-f` `-p`) |
 | `fpm autoremove`             | Remove orphaned unused dependencies                   |
+| `fpm check`                  | Verify installed packages have compatible dependencies |
 | `fpm mark --show <pkg>`      | Show if package is requested/dependency               |
 | `fpm mark --requested <pkg>` | Protect package from autoremove                       |
 | `fpm list`                   | List fpm packages (alias: `ls`)                       |

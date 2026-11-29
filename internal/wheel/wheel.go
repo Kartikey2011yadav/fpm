@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bufio"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/Kartikey2011yadav/fpm/internal/pep440"
@@ -116,6 +117,10 @@ func ReadMetadataFromZip(wheelPath string) (*Metadata, error) {
 
 	return nil, fmt.Errorf("METADATA not found in wheel")
 }
+
+// ParseMetadata parses the headers of a METADATA document (as found in a wheel's
+// dist-info or served standalone via PEP 658).
+func ParseMetadata(r io.Reader) (*Metadata, error) { return parseMetadata(r) }
 
 func parseMetadata(r interface{ Read([]byte) (int, error) }) (*Metadata, error) {
 	m := &Metadata{}
