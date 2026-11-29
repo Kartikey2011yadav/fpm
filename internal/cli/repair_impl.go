@@ -332,7 +332,7 @@ func runConfigInit(cmd *cobra.Command, args []string) error {
 
 [network]
 # allow-insecure-host = []
-# system-certs = false
+# ca-bundle = ""               # extra PEM CA file (corporate proxy), added to system roots
 
 [log]
 # level = "off"                 # debug | info | warn | error | off

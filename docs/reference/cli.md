@@ -220,7 +220,7 @@ certificate trust and the feature checklist. Choices are saved to the user `conf
 | `--express` / `--advanced` | Skip the mode question |
 | `--bin-dir`, `--cache-dir`, `--data-dir`, `--config-dir`, `--tool-bin-dir`, `--python-dir` | Set a directory (its question is skipped in Advanced) |
 | `--features a,b` / `--no-features a,b` | Choose features (`core` is always on) |
-| `--system-certs` | Trust the OS certificate store |
+| `--ca-bundle FILE` | Extra PEM CA bundle (TLS-inspecting proxy) added to the system roots |
 | `--multi-user` | Use a shared cache |
 | `--from-installer`, `--no-modify-path` | Used by `install.sh` / `install.ps1` |
 

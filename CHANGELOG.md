@@ -14,7 +14,18 @@ All notable changes to fpm will be documented in this file.
 - `fpm version` printed to stderr; it now prints to stdout
 - Go module path is now `github.com/Kartikey2011yadav/fpm` so `go install` resolves
 
+### Changed
+- **Resolver rewritten** as a backtracking solver (it was a greedy single pass that never backtracked and ignored
+  what was installed). Evaluates environment markers and extras against the real target, skips pre-releases by default.
+- **`fpm install` no longer silently breaks installed packages:** if a new install would change a package another
+  installed package requires, it stops with `Dependency conflict` and names the dependent (e.g. `x 1.0 (installed)`).
+- `fpm install` says "Requirements already satisfied" instead of reinstalling.
+
+### Fixed
+- **`fpm.lock` was overwritten** with only the packages installed in that run, dropping everything else; it is now merged.
+
 ### Added
+- `[network] ca-bundle` / `FPM_CA_BUNDLE` / `fpm setup --ca-bundle`: extra CA certificates (corporate TLS inspection) added to the system roots; replaces the never-implemented `system-certs`
 - **`fpm setup`** wizard with Express and Advanced modes (directories, multi-user, system certs, features);
   `install.sh`/`install.ps1` hand over to it and it works under `curl | sh` via `/dev/tty`
 - **Feature selection:** `fpm features list|enable|disable|reset`; disabled groups (`vcs`, `tools`, `audit`,

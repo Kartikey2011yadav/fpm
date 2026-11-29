@@ -100,7 +100,7 @@ if command -v python3 >/dev/null 2>&1; then
     reset; rm -rf "$HOME/.config/fpm" /tmp/fpm-c2
     out=$(python3 /pty-drive.py 'cat /install.sh | sh -s -- --bin-dir /usr/local/bin' \
         'Installation type=>2' 'Cache directory=>/tmp/fpm-c2' 'Data directory=>' 'Python installs directory=>' \
-        'Config directory=>' 'Tool executables directory=>' 'shared package cache=>n' 'certificate store=>n' \
+        'Config directory=>' 'Tool executables directory=>' 'shared package cache=>n' 'Extra CA certificate bundle=>' \
         'Toggle numbers=>2,3' 'Toggle numbers=>' 'Apply these settings=>y' 2>&1); rc=$?
     feat=$(/usr/local/bin/fpm features list 2>&1)
     if [ $rc -eq 0 ] && echo "$feat" | grep -q "\[ \] vcs" && echo "$feat" | grep -q "\[ \] tools" && echo "$feat" | grep -q "\[x\] audit" \

@@ -63,7 +63,7 @@ type IndexConfig struct {
 
 type NetworkConfig struct {
 	AllowInsecureHost []string `toml:"allow-insecure-host"`
-	SystemCerts       bool     `toml:"system-certs"`
+	CABundle          string   `toml:"ca-bundle"` // extra PEM CA certificates, added to the system roots
 	ClientCert        string   `toml:"client-cert"`
 	ClientKey         string   `toml:"client-key"`
 }
@@ -156,8 +156,8 @@ func applyEnvOverrides(cfg *Config) {
 		}
 		cfg.Network.AllowInsecureHost = append(cfg.Network.AllowInsecureHost, hosts...)
 	}
-	if v := os.Getenv("FPM_SYSTEM_CERTS"); v == "1" || v == "true" {
-		cfg.Network.SystemCerts = true
+	if v := os.Getenv("FPM_CA_BUNDLE"); v != "" {
+		cfg.Network.CABundle = v
 	}
 	if v := os.Getenv("SSL_CLIENT_CERT"); v != "" {
 		cfg.Network.ClientCert = v

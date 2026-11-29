@@ -17,6 +17,8 @@ import (
 )
 
 func TestLoadCertPoolNoEnv(t *testing.T) {
+	t.Setenv("FPM_CONFIG_DIR", t.TempDir())
+	t.Setenv("FPM_CA_BUNDLE", "")
 	t.Setenv("SSL_CERT_FILE", "")
 	t.Setenv("SSL_CERT_DIR", "")
 
@@ -197,4 +199,39 @@ func generateTestCACert(t *testing.T) []byte {
 	}
 
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certDER})
+}
+
+func TestCABundleFromEnvAddsToSystemRoots(t *testing.T) {
+	t.Setenv("SSL_CERT_FILE", "")
+	t.Setenv("SSL_CERT_DIR", "")
+	bundle := filepath.Join(t.TempDir(), "corp.pem")
+	os.WriteFile(bundle, generateTestCACert(t), 0644)
+	t.Setenv("FPM_CA_BUNDLE", bundle)
+	pool, err := LoadCertPool()
+	if err != nil || pool == nil {
+		t.Fatalf("pool=%v err=%v", pool, err)
+	}
+}
+
+func TestCABundleErrors(t *testing.T) {
+	t.Setenv("SSL_CERT_FILE", "")
+	t.Setenv("SSL_CERT_DIR", "")
+	bad := filepath.Join(t.TempDir(), "bad.pem")
+	os.WriteFile(bad, []byte("not a cert"), 0644)
+	for name, path := range map[string]string{"missing": "/nonexistent/ca.pem", "invalid": bad} {
+		t.Setenv("FPM_CA_BUNDLE", path)
+		if pool, err := LoadCertPool(); err == nil || pool != nil {
+			t.Errorf("%s: expected error, got pool=%v err=%v", name, pool, err)
+		}
+	}
+}
+
+func TestSSLCertFileBeatsCABundle(t *testing.T) {
+	good := filepath.Join(t.TempDir(), "ca.pem")
+	os.WriteFile(good, generateTestCACert(t), 0644)
+	t.Setenv("SSL_CERT_FILE", good)
+	t.Setenv("FPM_CA_BUNDLE", "/nonexistent/ignored.pem")
+	if pool, err := LoadCertPool(); err != nil || pool == nil {
+		t.Errorf("SSL_CERT_FILE should take precedence: %v", err)
+	}
 }

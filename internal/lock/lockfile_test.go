@@ -3,6 +3,7 @@ package lock
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Kartikey2011yadav/fpm/internal/pep440"
@@ -152,3 +153,36 @@ func findStr(s, sub string) bool {
 
 // Verify that unused imports are caught
 var _ = os.Remove
+
+func TestMerge(t *testing.T) {
+	pkg := func(name, version string) LockedPackage { return LockedPackage{Name: name, Version: version} }
+	tests := []struct {
+		name     string
+		existing []LockedPackage
+		incoming []LockedPackage
+		want     []string
+	}{
+		{"keeps untouched packages", []LockedPackage{pkg("a", "1"), pkg("b", "1")}, []LockedPackage{pkg("c", "1")}, []string{"a==1", "b==1", "c==1"}},
+		{"replaces updated package", []LockedPackage{pkg("a", "1"), pkg("b", "1")}, []LockedPackage{pkg("a", "2")}, []string{"a==2", "b==1"}},
+		{"empty existing", nil, []LockedPackage{pkg("b", "1"), pkg("a", "1")}, []string{"a==1", "b==1"}},
+		{"empty incoming", []LockedPackage{pkg("a", "1")}, nil, []string{"a==1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			lf := &Lockfile{Version: 1, RequiresPython: ">=3.9", Packages: tt.existing}
+			lf.Merge(&Lockfile{Version: 1, Packages: tt.incoming})
+			var got []string
+			for _, p := range lf.Packages {
+				got = append(got, p.Name+"=="+p.Version)
+			}
+			if strings.Join(got, ",") != strings.Join(tt.want, ",") {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+			if lf.RequiresPython != ">=3.9" {
+				t.Errorf("requires-python lost: %q", lf.RequiresPython)
+			}
+		})
+	}
+	var nilLf = &Lockfile{Version: 1}
+	nilLf.Merge(nil) // must not panic
+}

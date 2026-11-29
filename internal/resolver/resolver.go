@@ -3,9 +3,8 @@ package resolver
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/Kartikey2011yadav/fpm/internal/client"
 	"github.com/Kartikey2011yadav/fpm/internal/config"
@@ -13,16 +12,15 @@ import (
 	"github.com/Kartikey2011yadav/fpm/internal/pep440"
 	"github.com/Kartikey2011yadav/fpm/internal/pep508"
 	"github.com/Kartikey2011yadav/fpm/internal/platform"
-	"github.com/Kartikey2011yadav/fpm/internal/wheel"
 	"github.com/Kartikey2011yadav/fpm/pkg/types"
 )
 
 type Resolver struct {
-	client     *client.RegistryClient
-	scanner    *env.ScanResult
+	provider   Provider
+	installed  []Installed
 	immutables []config.ImmutablePackage
 	strategy   ResolutionStrategy
-	tagSet     *platform.TagSet
+	marker     pep508.MarkerEnvironment
 	ctx        context.Context
 }
 
@@ -47,11 +45,20 @@ type Resolution struct {
 }
 
 type ResolverOptions struct {
-	Client        *client.RegistryClient
-	Scanner       *env.ScanResult
+	// Client resolves against a PyPI-style index. Ignored when Provider is set.
+	Client *client.RegistryClient
+	// Provider overrides the package source (used by tests).
+	Provider Provider
+	// Scanner is accepted for compatibility; use Installed to constrain resolution.
+	Scanner *env.ScanResult
+	// Installed packages in the target environment. They are kept unless a
+	// requested package forces a change, and their requirements constrain the
+	// solution, so conflicts are reported instead of silently breaking them.
+	Installed     []Installed
 	Immutables    []config.ImmutablePackage
 	Strategy      ResolutionStrategy
-	PythonVersion string
+	PythonVersion string // "3.12", "3.12.1" or "312"; default 3.11
+	Context       context.Context
 }
 
 func New(opts ResolverOptions) *Resolver {
@@ -59,263 +66,129 @@ func New(opts ResolverOptions) *Resolver {
 	if pyVer == "" {
 		pyVer = "311"
 	}
-	tagSet := platform.GenerateTags(pyVer, platform.Current())
-
+	provider := opts.Provider
+	if provider == nil && opts.Client != nil {
+		short, _ := normalizePython(pyVer)
+		provider = newRegistryProvider(opts.Client, platform.GenerateTags(strings.ReplaceAll(short, ".", ""), platform.Current()))
+	}
+	ctx := opts.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	return &Resolver{
-		client:     opts.Client,
-		scanner:    opts.Scanner,
+		provider:   provider,
+		installed:  opts.Installed,
 		immutables: opts.Immutables,
 		strategy:   opts.Strategy,
-		tagSet:     tagSet,
-		ctx:        context.Background(),
+		marker:     DefaultMarkerEnvironment(pyVer),
+		ctx:        ctx,
 	}
 }
 
+// Resolve picks a consistent set of versions for the requirements. Packages
+// already installed and unaffected are not part of the result.
 func (r *Resolver) Resolve(requirements []pep508.Requirement) (*Resolution, error) {
-	resolved := make(map[string]*ResolvedPackage)
-	queue := make([]pep508.Requirement, len(requirements))
-	copy(queue, requirements)
+	if r.provider == nil {
+		return nil, fmt.Errorf("resolver has no package source")
+	}
+	sv := &solver{
+		ctx: r.ctx, provider: r.provider, marker: r.marker, strategy: r.strategy,
+		immutables: map[string]pep440.Version{},
+		cands:      map[string][]Candidate{}, deps: map[string][]pep508.Requirement{},
+	}
+	for _, im := range r.immutables {
+		if v, err := pep440.Parse(im.Version); err == nil {
+			sv.immutables[types.NewPackageName(im.Name).Normalized()] = v
+		}
+	}
 
-	// Track all constraints per package for conflict detection
-	constraints := make(map[string][]pep508.Requirement)
+	st := newState()
+	var top []pep508.Requirement
+	for _, req := range requirements {
+		if req.EvaluateMarkers(r.marker) {
+			top = append(top, req)
+		}
+	}
+	requested := map[string][]pep508.Requirement{}
+	for _, req := range top {
+		requested[req.Name.Normalized()] = append(requested[req.Name.Normalized()], req)
+	}
 
-	for len(queue) > 0 {
-		req := queue[0]
-		queue = queue[1:]
-
-		pkgName := req.Name.Normalized()
-
-		// Record constraint
-		constraints[pkgName] = append(constraints[pkgName], req)
-
-		// If already resolved, verify the resolved version satisfies this new constraint
-		if existing, ok := resolved[pkgName]; ok {
-			if len(req.Specifiers) > 0 && !req.Specifiers.Contains(existing.Version) {
-				return nil, &ConflictError{
-					Package:     req.Name,
-					Resolved:    existing.Version,
-					Constraints: constraints[pkgName],
-				}
+	// Seed installed packages: keep each unless a request contradicts its version.
+	changing := map[string]bool{}
+	for _, in := range r.installed {
+		key := in.Name.Normalized()
+		for _, req := range requested[key] {
+			if !req.Specifiers.Contains(in.Version) {
+				changing[key] = true
 			}
+		}
+		if _, ok := sv.immutables[key]; ok {
+			changing[key] = false // immutables never change
+		}
+	}
+	for _, in := range r.installed {
+		key := in.Name.Normalized()
+		if changing[key] {
 			continue
 		}
-
-		// Merge all known specifiers for this package
-		mergedReq := req
-		for _, prev := range constraints[pkgName][:len(constraints[pkgName])-1] {
-			mergedReq.Specifiers = append(mergedReq.Specifiers, prev.Specifiers...)
+		st.pinned[key] = &pin{cand: Candidate{Version: in.Version}, extras: map[string]bool{}, fixed: true}
+	}
+	for _, in := range r.installed {
+		key := in.Name.Normalized()
+		if changing[key] {
+			continue // its old requirements disappear with the old version
 		}
-
-		// Check immutable constraints
-		if err := r.checkImmutable(req.Name); err != nil {
-			immVer := r.getImmutableVersion(req.Name)
-			if immVer != nil {
-				if !mergedReq.Specifiers.Contains(*immVer) {
-					return nil, &ImmutableConflictError{
-						Package:   req.Name,
-						Requested: mergedReq.Specifiers.String(),
-						Pinned:    *immVer,
-					}
-				}
-				resolved[pkgName] = &ResolvedPackage{
-					Name:    req.Name,
-					Version: *immVer,
-				}
+		label := fmt.Sprintf("%s %s", in.Name.Raw(), in.Version)
+		for _, dep := range in.Requires {
+			if !dep.EvaluateMarkers(r.marker) {
 				continue
 			}
-		}
-
-		// Resolve the package version using merged constraints
-		pkg, err := r.resolvePackage(mergedReq)
-		if err != nil {
-			return nil, fmt.Errorf("failed to resolve %s: %w", req.Name.Raw(), err)
-		}
-
-		resolved[pkgName] = pkg
-
-		// Add transitive dependencies to queue
-		for _, dep := range pkg.Deps {
-			queue = append(queue, dep)
+			// A pre-existing violation in the environment is not this install's problem.
+			if p, ok := st.pinned[dep.Name.Normalized()]; ok && !dep.Specifiers.Contains(p.cand.Version) {
+				continue
+			}
+			_ = sv.addConstraint(st, dep, label, true)
 		}
 	}
 
-	// Build result
+	for _, req := range top {
+		if err := sv.addConstraint(st, req, "requested", false); err != nil {
+			return nil, err
+		}
+	}
+	// Requests that an installed, unchanged package already satisfies are no-ops.
+
+	final, err := sv.solve(st)
+	if err != nil {
+		return nil, err
+	}
+
 	result := &Resolution{}
-	for _, pkg := range resolved {
-		result.Packages = append(result.Packages, *pkg)
+	for key, p := range final.pinned {
+		if p.fixed {
+			continue
+		}
+		name := nameOf(final, key)
+		deps, derr := sv.activeDeps(name, p.cand, p.extras)
+		if derr != nil {
+			return nil, derr
+		}
+		result.Packages = append(result.Packages, ResolvedPackage{
+			Name: name, Version: p.cand.Version, URL: p.cand.URL, Hash: p.cand.Hash, Deps: deps,
+		})
 	}
-
-	// Sort for deterministic output
 	sort.Slice(result.Packages, func(i, j int) bool {
 		return result.Packages[i].Name.Normalized() < result.Packages[j].Name.Normalized()
 	})
-
 	return result, nil
 }
 
-// ConflictError indicates incompatible version requirements for a package.
-type ConflictError struct {
-	Package     types.PackageName
-	Resolved    pep440.Version
-	Constraints []pep508.Requirement
-}
-
-func (e *ConflictError) Error() string {
-	var parts []string
-	for _, c := range e.Constraints {
-		if len(c.Specifiers) > 0 {
-			parts = append(parts, fmt.Sprintf("%s (requires %s%s)", c.Name.Raw(), c.Name.Raw(), c.Specifiers.String()))
-		}
+func nameOf(st *state, key string) types.PackageName {
+	if cs := st.cons[key]; len(cs) > 0 {
+		return cs[0].req.Name
 	}
-	return fmt.Sprintf(
-		"version conflict for %s: resolved %s but incompatible constraints exist: %s",
-		e.Package.Raw(), e.Resolved.String(), fmt.Sprintf("%v", parts),
-	)
-}
-
-func (r *Resolver) resolvePackage(req pep508.Requirement) (*ResolvedPackage, error) {
-	detail, err := r.client.FetchPackageVersions(r.ctx, req.Name)
-	if err != nil {
-		return nil, err
-	}
-
-	// Collect available versions from wheel filenames
-	type candidate struct {
-		version  pep440.Version
-		file     client.SimpleFile
-		priority int
-		pure     bool
-	}
-
-	var candidates []candidate
-	for _, f := range detail.Files {
-		if f.IsYanked() {
-			continue
-		}
-		whl, err := wheel.ParseFilename(f.Filename)
-		if err != nil {
-			continue
-		}
-		if !req.Specifiers.Contains(whl.Version) {
-			continue
-		}
-		// Check platform compatibility
-		wheelTags := whl.Tags()
-		compatible, priority := r.tagSet.Compatible(wheelTags)
-		if !compatible {
-			continue
-		}
-		candidates = append(candidates, candidate{
-			version:  whl.Version,
-			file:     f,
-			priority: priority,
-			pure:     whl.IsPureWheel(),
-		})
-	}
-	// Deduplicate: keep best candidate per version (prefer pure, then best priority)
-	versionBest := make(map[string]candidate)
-	for _, c := range candidates {
-		key := c.version.String()
-		existing, exists := versionBest[key]
-		if !exists {
-			versionBest[key] = c
-		} else if c.pure && !existing.pure {
-			versionBest[key] = c
-		} else if c.pure == existing.pure && c.priority < existing.priority {
-			versionBest[key] = c
-		}
-	}
-	candidates = candidates[:0]
-	for _, c := range versionBest {
-		candidates = append(candidates, c)
-	}
-
-	if len(candidates) == 0 {
-		return nil, fmt.Errorf("no compatible version found for %s %s",
-			req.Name.Raw(), req.Specifiers.String())
-	}
-
-	// Sort by version
-	sort.Slice(candidates, func(i, j int) bool {
-		cmp := pep440.Compare(candidates[i].version, candidates[j].version)
-		if r.strategy == StrategyLowest {
-			return cmp < 0
-		}
-		return cmp > 0
-	})
-
-	// Pick the best candidate
-	best := candidates[0]
-
-	// Get dependency metadata from the selected wheel
-	var deps []pep508.Requirement
-	metadata, err := r.fetchMetadata(best.file)
-	if err == nil && metadata != nil {
-		for _, reqStr := range metadata.RequiresDist {
-			parsed, parseErr := pep508.ParseRequirement(reqStr)
-			if parseErr == nil {
-				// Skip extras-only dependencies (e.g. ; extra == "security")
-				if parsed.Marker != nil {
-					// Evaluate with empty extra — skip if marker requires an extra
-					env := pep508.MarkerEnvironment{}
-					if !parsed.EvaluateMarkers(env) {
-						continue
-					}
-				}
-				deps = append(deps, parsed)
-			}
-		}
-	}
-
-	return &ResolvedPackage{
-		Name:    req.Name,
-		Version: best.version,
-		URL:     best.file.URL,
-		Hash:    best.file.SHA256(),
-		Deps:    deps,
-	}, nil
-}
-
-func (r *Resolver) fetchMetadata(file client.SimpleFile) (*wheel.Metadata, error) {
-	if file.URL == "" {
-		return nil, fmt.Errorf("no URL for metadata fetch")
-	}
-
-	// Download the wheel to a temp location and extract metadata
-	tmpDir, err := os.MkdirTemp("", "fpm-metadata-*")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(tmpDir)
-
-	wheelPath := filepath.Join(tmpDir, file.Filename)
-	if err := r.client.DownloadWheel(r.ctx, file, wheelPath); err != nil {
-		return nil, fmt.Errorf("failed to download for metadata: %w", err)
-	}
-
-	return wheel.ReadMetadataFromZip(wheelPath)
-}
-
-func (r *Resolver) checkImmutable(name types.PackageName) error {
-	for _, im := range r.immutables {
-		if types.NewPackageName(im.Name).Equal(name) {
-			return fmt.Errorf("immutable")
-		}
-	}
-	return nil
-}
-
-func (r *Resolver) getImmutableVersion(name types.PackageName) *pep440.Version {
-	for _, im := range r.immutables {
-		if types.NewPackageName(im.Name).Equal(name) {
-			ver, err := pep440.Parse(im.Version)
-			if err != nil {
-				return nil
-			}
-			return &ver
-		}
-	}
-	return nil
+	return types.NewPackageName(key)
 }
 
 // Errors

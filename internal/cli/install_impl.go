@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -22,6 +23,7 @@ import (
 	"github.com/Kartikey2011yadav/fpm/internal/journal"
 	"github.com/Kartikey2011yadav/fpm/internal/lock"
 	fpmlog "github.com/Kartikey2011yadav/fpm/internal/log"
+	"github.com/Kartikey2011yadav/fpm/internal/pep440"
 	"github.com/Kartikey2011yadav/fpm/internal/pep508"
 	"github.com/Kartikey2011yadav/fpm/internal/python"
 	"github.com/Kartikey2011yadav/fpm/internal/resolver"
@@ -158,9 +160,11 @@ func runInstall(cmd *cobra.Command, args []string) error {
 	})
 
 	res, err := resolver.New(resolver.ResolverOptions{
-		Client:     pypiClient,
-		Scanner:    scanResult,
-		Immutables: cfg.Immutable.Packages,
+		Client:        pypiClient,
+		Scanner:       scanResult,
+		Installed:     installedForResolver(scanResult),
+		Immutables:    cfg.Immutable.Packages,
+		PythonVersion: targetPythonVersion(activeVenv, targetSitePackages),
 	}).Resolve(requirements)
 	if err != nil {
 		fmt.Println()
@@ -171,7 +175,7 @@ func runInstall(cmd *cobra.Command, args []string) error {
 	fmt.Printf(" \033[32mdone\033[0m \033[2m(%dms)\033[0m\n", resolveElapsed.Milliseconds())
 
 	if len(res.Packages) == 0 {
-		fmt.Println("  Nothing to install (no packages resolved).")
+		fmt.Println("  Requirements already satisfied; nothing to install.")
 		return nil
 	}
 
@@ -387,8 +391,14 @@ func runInstall(cmd *cobra.Command, args []string) error {
 		for _, sp := range stagedPackages {
 			installedRes.Packages = append(installedRes.Packages, sp.pkg)
 		}
+		// Merge into the existing lockfile: this run only touched some packages.
+		lockPath := filepath.Join(cwd, lock.LockFileName)
 		lf := lock.Generate(installedRes, "")
-		lf.Write(filepath.Join(cwd, lock.LockFileName))
+		if existing, rerr := lock.Read(lockPath); rerr == nil {
+			existing.Merge(lf)
+			lf = existing
+		}
+		lf.Write(lockPath)
 	}
 
 	// Record operation in journal
@@ -404,6 +414,22 @@ func runInstall(cmd *cobra.Command, args []string) error {
 
 func wrapResolutionError(err error, args []string) error {
 	msg := err.Error()
+
+	var conflict *resolver.ConflictError
+	if errors.As(err, &conflict) {
+		hint := "Check which requirement is too strict, or install into a separate virtual environment (fpm venv)."
+		if deps := conflict.InstalledDependents(); len(deps) > 0 {
+			hint = fmt.Sprintf("Installing this would change %s, which is required by %s (installed).\n"+
+				"Use a separate virtual environment (fpm venv), or remove the dependent package first (fpm remove).",
+				conflict.Package.Raw(), strings.Join(deps, ", "))
+		}
+		return &fpmErrors.FpmError{
+			Message:  "Dependency conflict",
+			Cause:    err,
+			ExitCode: fpmErrors.ExitFailure,
+			Hint:     hint,
+		}
+	}
 
 	// Detect 404 (package not found)
 	if strings.Contains(msg, "HTTP 404") {
@@ -454,4 +480,54 @@ func wrapResolutionError(err error, args []string) error {
 		Cause:    err,
 		ExitCode: fpmErrors.ExitFailure,
 	}
+}
+
+// installedForResolver describes what is installed so the resolver keeps it
+// consistent instead of silently replacing packages other packages depend on.
+func installedForResolver(scan *env.ScanResult) []resolver.Installed {
+	best := map[string]env.InstalledPackage{}
+	for _, p := range scan.Packages {
+		key := p.Name.Normalized()
+		if cur, ok := best[key]; !ok || pep440.Compare(p.Version, cur.Version) > 0 {
+			best[key] = p
+		}
+	}
+	out := make([]resolver.Installed, 0, len(best))
+	for _, p := range best {
+		in := resolver.Installed{Name: p.Name, Version: p.Version}
+		for _, line := range env.ReadRequires(p.DistInfo) {
+			if r, err := pep508.ParseRequirement(line); err == nil {
+				in.Requires = append(in.Requires, r)
+			}
+		}
+		out = append(out, in)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name.Normalized() < out[j].Name.Normalized() })
+	return out
+}
+
+// targetPythonVersion returns "3.12"-style version of the target environment ("" = unknown).
+func targetPythonVersion(v *venv.Venv, sitePackages string) string {
+	if v != nil && v.Path != "" {
+		if data, err := os.ReadFile(filepath.Join(v.Path, "pyvenv.cfg")); err == nil {
+			for _, line := range strings.Split(string(data), "\n") {
+				k, val, ok := strings.Cut(line, "=")
+				if !ok {
+					continue
+				}
+				if k = strings.TrimSpace(k); k == "version" || k == "version_info" {
+					if ver := strings.TrimSpace(val); ver != "" {
+						return ver
+					}
+				}
+			}
+		}
+	}
+	// .../lib/python3.12/site-packages
+	for _, part := range strings.Split(filepath.ToSlash(sitePackages), "/") {
+		if strings.HasPrefix(part, "python3.") {
+			return strings.TrimPrefix(part, "python")
+		}
+	}
+	return ""
 }

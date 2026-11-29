@@ -2,12 +2,20 @@ package setup
 
 import (
 	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/json"
+	"encoding/pem"
+	"math/big"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Kartikey2011yadav/fpm/internal/config"
 	"github.com/Kartikey2011yadav/fpm/internal/features"
@@ -83,6 +91,7 @@ func TestAdvancedInteractive(t *testing.T) {
 	home := env(t)
 	cache := filepath.Join(home, "big", "cache")
 	data := filepath.Join(home, "big", "data")
+	bundle := writeTestCA(t, home)
 	input := strings.Join([]string{
 		"2",       // Advanced
 		cache,     // cache
@@ -91,10 +100,11 @@ func TestAdvancedInteractive(t *testing.T) {
 		"",        // config dir default
 		"",        // tool bin default
 		"n",       // multi-user
-		"y",       // system certs
+		"BUNDLE",  // ca bundle
 		"2,3", "", // toggle vcs and tools off, accept
 		"y", // apply
 	}, "\n") + "\n"
+	input = strings.Replace(input, "BUNDLE", bundle, 1)
 	plan, out, err := run(t, Options{BinDir: "/opt/fpm/bin"}, input)
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
@@ -105,8 +115,8 @@ func TestAdvancedInteractive(t *testing.T) {
 	if plan.PythonDir != filepath.Join(data, "python") {
 		t.Errorf("python dir should follow data dir, got %s", plan.PythonDir)
 	}
-	if !plan.SystemCerts {
-		t.Error("system certs not set")
+	if plan.CABundle != bundle {
+		t.Errorf("ca bundle = %q, want %q", plan.CABundle, bundle)
 	}
 	if reflect.DeepEqual(plan.Features, features.Defaults()) {
 		t.Fatal("features should differ from defaults")
@@ -126,8 +136,8 @@ func TestAdvancedInteractive(t *testing.T) {
 			t.Errorf("%s not created", d)
 		}
 	}
-	if !strings.Contains(readConfig(t), "system-certs = true") {
-		t.Errorf("system-certs not saved:\n%s", readConfig(t))
+	if !strings.Contains(readConfig(t), "ca-bundle") || config.CABundle() != bundle {
+		t.Errorf("ca-bundle not saved:\n%s", readConfig(t))
 	}
 }
 
@@ -135,7 +145,7 @@ func TestFlagsSkipQuestionsInAdvanced(t *testing.T) {
 	home := env(t)
 	cache := filepath.Join(home, "c")
 	plan, out, err := run(t, Options{Mode: ModeAdvanced, CacheDir: cache, Features: "vcs"},
-		strings.Join([]string{"", "", "", "", "", "n", "n", "y"}, "\n")+"\n")
+		strings.Join([]string{"", "", "", "", "", "n", "", "y"}, "\n")+"\n")
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
@@ -300,5 +310,43 @@ func TestExpandTilde(t *testing.T) {
 	home := env(t)
 	if got := expand("~/fpm"); got != filepath.Join(home, "fpm") {
 		t.Errorf("expand = %s", got)
+	}
+}
+
+func writeTestCA(t *testing.T, dir string) string {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "test ca"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(dir, "corp-ca.pem")
+	if err := os.WriteFile(p, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestCABundleValidation(t *testing.T) {
+	home := env(t)
+	bad := filepath.Join(home, "bad.pem")
+	os.WriteFile(bad, []byte("junk"), 0o644)
+	for name, path := range map[string]string{"missing": filepath.Join(home, "nope.pem"), "invalid": bad} {
+		if _, _, err := run(t, Options{Yes: true, CABundle: path}, ""); err == nil {
+			t.Errorf("%s bundle should be rejected", name)
+		}
+	}
+	good := writeTestCA(t, home)
+	if _, _, err := run(t, Options{Yes: true, CABundle: good}, ""); err != nil {
+		t.Fatal(err)
+	}
+	// re-running without a bundle in interactive Advanced keeps it unless blanked
+	if config.CABundle() != good {
+		t.Fatalf("bundle not persisted: %q", config.CABundle())
 	}
 }

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -241,3 +242,5 @@ func TestFeaturesCommandsRegistered(t *testing.T) {
 		}
 	}
 }
+
+func runtimeIsWindows() bool { return runtime.GOOS == "windows" }

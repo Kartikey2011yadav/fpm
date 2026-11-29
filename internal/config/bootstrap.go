@@ -32,6 +32,7 @@ type bootstrapConfig struct {
 	Cache    CacheConfig    `toml:"cache"`
 	Tool     ToolConfig     `toml:"tool"`
 	Features FeaturesConfig `toml:"features"`
+	Network  NetworkConfig  `toml:"network"`
 }
 
 type bootstrapKey struct {
@@ -123,6 +124,14 @@ func UpdateUserConfig(fn func(m map[string]any)) error {
 	err = os.Rename(tmp.Name(), p)
 	invalidateBootstrap()
 	return err
+}
+
+// CABundle returns the extra CA bundle path: FPM_CA_BUNDLE > [network] ca-bundle.
+func CABundle() string {
+	if v := os.Getenv("FPM_CA_BUNDLE"); v != "" {
+		return v
+	}
+	return loadBootstrap().Network.CABundle
 }
 
 // ConfiguredFeatures returns the user's enabled-feature list, or nil if unset.

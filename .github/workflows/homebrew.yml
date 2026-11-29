@@ -51,6 +51,10 @@ jobs:
         env:
           TAP_GITHUB_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
         run: |
+          if [ -z "${TAP_GITHUB_TOKEN}" ]; then
+            echo "::error::Secret TAP_GITHUB_TOKEN is empty. Add it under repo Settings > Secrets and variables > Actions (a token with write access to Kartikey2011yadav/homebrew-tap)."
+            exit 1
+          fi
           VERSION=${{ steps.version.outputs.version }}
 
           cat > /tmp/fpm.rb << EOF

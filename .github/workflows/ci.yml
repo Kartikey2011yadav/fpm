@@ -82,8 +82,26 @@ jobs:
           python -m pip install -q build wheel setuptools
           scripts/test-installers.sh
 
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: "go.mod"
+          cache: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: install.ps1 against a local mock release (PowerShell 5.1 and 7)
+        shell: pwsh
+        run: ./scripts/installers/test-windows.ps1
+
   build-binaries:
-    needs: [test, lint, installers]
+    needs: [test, lint, installers, windows-installer]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:

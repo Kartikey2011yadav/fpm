@@ -36,6 +36,13 @@ SSL_CERT_DIR=/etc/ssl/corp-certs/ fpm install requests
 
 Use case: corporate environments with a specific CA that must be trusted.
 
+### Adding a corporate CA without replacing the system roots
+
+Behind a TLS-inspecting proxy whose CA is not installed system-wide (typical in containers and
+on Linux), add it **in addition to** the system roots with `FPM_CA_BUNDLE`, `[network] ca-bundle`
+in `config.toml`, or `fpm setup --ca-bundle /path/ca.pem`. `SSL_CERT_FILE`/`SSL_CERT_DIR`, when set,
+still take precedence and replace the roots entirely.
+
 ### Layer 2: System Certificates
 
 The default. Uses whatever certificates the OS provides:

@@ -52,7 +52,7 @@ url = "https://pypi.company.com/simple"
 
 [network]
 allow-insecure-host = ["internal-pypi.corp.example.com"]
-# system-certs = true       # force platform certificate verifier
+# ca-bundle = "/etc/ssl/corp-ca.pem"   # extra PEM CAs added to the system roots (or FPM_CA_BUNDLE)
 # client-cert = "/path/to/cert.pem"
 # client-key = "/path/to/key.pem"
 
@@ -87,7 +87,7 @@ Priority (highest wins):
 | `FPM_PUBLISH_TOKEN`        | PyPI upload token                   | —                         |
 | `FPM_ALLOW_INSECURE_HOST`  | Skip TLS for these hosts (csv)      | —                         |
 | `FPM_INSECURE`             | Disable ALL TLS verification (`1`)  | —                         |
-| `FPM_SYSTEM_CERTS`         | Force platform certificate store    | —                         |
+| `FPM_CA_BUNDLE`            | Extra PEM CA bundle added to system roots | —                   |
 | `SSL_CERT_FILE`            | Custom CA bundle (overrides system) | —                         |
 | `SSL_CERT_DIR`             | Directory of CA certs               | —                         |
 | `SSL_CLIENT_CERT`          | mTLS client certificate             | —                         |

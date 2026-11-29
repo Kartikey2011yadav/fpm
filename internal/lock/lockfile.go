@@ -87,6 +87,32 @@ func Generate(res *resolver.Resolution, requiresPython string) *Lockfile {
 	return lf
 }
 
+// Merge folds other into lf: packages in other replace same-named entries and
+// every other locked package is kept. Used when an install only touched some packages.
+func (lf *Lockfile) Merge(other *Lockfile) {
+	if other == nil {
+		return
+	}
+	if lf.Version == 0 {
+		lf.Version = other.Version
+	}
+	if other.RequiresPython != "" {
+		lf.RequiresPython = other.RequiresPython
+	}
+	idx := make(map[string]int, len(lf.Packages))
+	for i, p := range lf.Packages {
+		idx[p.Name] = i
+	}
+	for _, p := range other.Packages {
+		if i, ok := idx[p.Name]; ok {
+			lf.Packages[i] = p
+		} else {
+			lf.Packages = append(lf.Packages, p)
+		}
+	}
+	sort.Slice(lf.Packages, func(i, j int) bool { return lf.Packages[i].Name < lf.Packages[j].Name })
+}
+
 func (lf *Lockfile) Write(path string) error {
 	dir := filepath.Dir(path)
 	tmpFile, err := os.CreateTemp(dir, ".fpm-lock-*.tmp")

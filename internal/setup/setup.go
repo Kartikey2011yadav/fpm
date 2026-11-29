@@ -4,6 +4,7 @@
 package setup
 
 import (
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,22 +34,23 @@ type Options struct {
 	// Explicit overrides (empty = not given).
 	BinDir, CacheDir, DataDir, ConfigDir, ToolBinDir, PythonDir string
 	Features, NoFeatures                                        string // comma separated ids
-	SystemCerts, MultiUser                                      bool
+	CABundle                                                    string
+	MultiUser                                                   bool
 
 	Version string // installed fpm version, for the receipt
 }
 
 // Plan is the full set of decisions the wizard produces.
 type Plan struct {
-	BinDir      string   `json:"bin_dir"`
-	CacheDir    string   `json:"cache_dir"`
-	DataDir     string   `json:"data_dir"`
-	ConfigDir   string   `json:"config_dir"`
-	ToolBinDir  string   `json:"tool_bin_dir"`
-	PythonDir   string   `json:"python_dir"`
-	MultiUser   bool     `json:"multi_user"`
-	SystemCerts bool     `json:"system_certs"`
-	Features    []string `json:"features"`
+	BinDir     string   `json:"bin_dir"`
+	CacheDir   string   `json:"cache_dir"`
+	DataDir    string   `json:"data_dir"`
+	ConfigDir  string   `json:"config_dir"`
+	ToolBinDir string   `json:"tool_bin_dir"`
+	PythonDir  string   `json:"python_dir"`
+	MultiUser  bool     `json:"multi_user"`
+	CABundle   string   `json:"ca_bundle,omitempty"`
+	Features   []string `json:"features"`
 }
 
 // Receipt is written to <config dir>/install-receipt.json.
@@ -72,15 +74,15 @@ func DefaultPlan(binDir string) Plan {
 		feats = features.FromIDs(cur).IDs()
 	}
 	return Plan{
-		BinDir:      binDir,
-		CacheDir:    config.CacheDir(),
-		DataDir:     config.DataDir(),
-		ConfigDir:   config.ConfigDir(),
-		ToolBinDir:  config.BinDir(),
-		PythonDir:   config.PythonInstallDir(),
-		MultiUser:   config.IsMultiUserMode(),
-		SystemCerts: false,
-		Features:    feats,
+		BinDir:     binDir,
+		CacheDir:   config.CacheDir(),
+		DataDir:    config.DataDir(),
+		ConfigDir:  config.ConfigDir(),
+		ToolBinDir: config.BinDir(),
+		PythonDir:  config.PythonInstallDir(),
+		MultiUser:  config.IsMultiUserMode(),
+		CABundle:   config.CABundle(),
+		Features:   feats,
 	}
 }
 
@@ -159,8 +161,8 @@ func applyOverrides(plan *Plan, o Options) (map[string]bool, error) {
 	if o.PythonDir == "" && given["data"] {
 		plan.PythonDir = filepath.Join(plan.DataDir, "python")
 	}
-	if o.SystemCerts {
-		plan.SystemCerts = true
+	if o.CABundle != "" {
+		plan.CABundle = expand(o.CABundle)
 		given["certs"] = true
 	}
 	if o.MultiUser {
@@ -215,7 +217,9 @@ func advanced(p *Prompter, out io.Writer, plan *Plan, given map[string]bool) err
 		plan.MultiUser = p.Confirm("Multi-user system with a shared package cache?", plan.MultiUser)
 	}
 	if !given["certs"] {
-		plan.SystemCerts = p.Confirm("Trust the operating system certificate store (corporate proxy / TLS inspection)?", plan.SystemCerts)
+		fmt.Fprintln(out, "\nThe operating system certificate store is trusted automatically. Only set a bundle if your")
+		fmt.Fprintln(out, "network uses a TLS-inspecting proxy whose CA is not installed system-wide.")
+		plan.CABundle = expand(p.Input("Extra CA certificate bundle, PEM file (blank = none)", plan.CABundle))
 	}
 	if !given["features"] {
 		items := make([]Item, len(features.Catalogue))
@@ -255,6 +259,20 @@ func normalizePlan(plan *Plan) error {
 			return fmt.Errorf("%s directory %q: %w", name, *v, err)
 		}
 		*v = abs
+	}
+	if plan.CABundle != "" {
+		abs, err := filepath.Abs(expand(plan.CABundle))
+		if err != nil {
+			return fmt.Errorf("CA bundle %q: %w", plan.CABundle, err)
+		}
+		pem, err := os.ReadFile(abs)
+		if err != nil {
+			return fmt.Errorf("CA bundle: %w", err)
+		}
+		if !x509.NewCertPool().AppendCertsFromPEM(pem) {
+			return fmt.Errorf("CA bundle %s contains no valid PEM certificates", abs)
+		}
+		plan.CABundle = abs
 	}
 	norm, err := features.Normalize(plan.Features)
 	if err != nil {
@@ -309,13 +327,18 @@ func Apply(plan Plan, opts Options) error {
 			m["features"] = map[string]any{"enabled": plan.Features}
 		}
 
-		if plan.SystemCerts {
-			net, _ := m["network"].(map[string]any)
+		net, _ := m["network"].(map[string]any)
+		if plan.CABundle != "" {
 			if net == nil {
 				net = map[string]any{}
 			}
-			net["system-certs"] = true
+			net["ca-bundle"] = plan.CABundle
 			m["network"] = net
+		} else if net != nil {
+			delete(net, "ca-bundle")
+			if len(net) == 0 {
+				delete(m, "network")
+			}
 		}
 		tool, _ := m["tool"].(map[string]any)
 		if plan.MultiUser {
@@ -353,7 +376,11 @@ func printPlan(out io.Writer, plan Plan) {
 		mode = "multi-user (shared cache)"
 	}
 	fmt.Fprintf(out, "  Mode:         %s\n", mode)
-	fmt.Fprintf(out, "  System certs: %v\n", plan.SystemCerts)
+	ca := plan.CABundle
+	if ca == "" {
+		ca = "none (system store only)"
+	}
+	fmt.Fprintf(out, "  CA bundle:    %s\n", ca)
 	fmt.Fprintf(out, "  Features:     %s\n", strings.Join(plan.Features, ", "))
 	var off []string
 	on := features.FromIDs(plan.Features)

@@ -43,7 +43,7 @@ func init() {
 	f.StringVar(&setupOpts.PythonDir, "python-dir", "", "Directory for managed Python installs")
 	f.StringVar(&setupOpts.Features, "features", "", "Comma-separated features to enable (core is always on)")
 	f.StringVar(&setupOpts.NoFeatures, "no-features", "", "Comma-separated features to disable")
-	f.BoolVar(&setupOpts.SystemCerts, "system-certs", false, "Trust the operating system certificate store")
+	f.StringVar(&setupOpts.CABundle, "ca-bundle", "", "Extra CA certificate bundle (PEM) added to the system roots")
 	f.BoolVar(&setupOpts.MultiUser, "multi-user", false, "Use a shared multi-user cache")
 	rootCmd.AddCommand(setupCmd)
 }

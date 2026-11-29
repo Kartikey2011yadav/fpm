@@ -1,0 +1,105 @@
+name: Release smoke test
+
+# After a release is published, install it the way users do and check it works.
+# Catches broken assets, wrong archive names, bad checksums and packaging drift.
+on:
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to test, e.g. 0.4.1 (default: latest release)"
+        required: false
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        run: |
+          V="${{ github.event.inputs.version }}"
+          if [ -z "$V" ] && [ "${{ github.event_name }}" = "workflow_run" ]; then V="${{ github.event.workflow_run.head_branch }}"; fi
+          if [ -z "$V" ]; then V=$(curl -fsSL https://api.github.com/repos/${{ github.repository }}/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p'); fi
+          echo "version=${V#v}" >> "$GITHUB_OUTPUT"
+
+  install-script:
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-13]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: install.sh (latest script from main, pinned release)
+        run: |
+          export FPM_VERSION="${{ needs.resolve.outputs.version }}"
+          curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh | sh -s -- --yes --bin-dir "$HOME/.fpm-smoke/bin"
+      - name: Verify
+        run: |
+          export PATH="$HOME/.fpm-smoke/bin:$PATH"
+          test "$(fpm version)" = "fpm ${{ needs.resolve.outputs.version }}"
+          fpm features list
+          fpm venv /tmp/smoke-venv
+          fpm self update --version "${{ needs.resolve.outputs.version }}"
+
+  install-windows:
+    needs: resolve
+    runs-on: windows-latest
+    steps:
+      - name: install.ps1
+        shell: pwsh
+        run: |
+          $env:FPM_VERSION = "${{ needs.resolve.outputs.version }}"
+          $env:FPM_INSTALL_DIR = "$env:RUNNER_TEMP\fpm-smoke"
+          $env:FPM_NO_MODIFY_PATH = "1"; $env:FPM_NONINTERACTIVE = "1"
+          irm https://raw.githubusercontent.com/${{ github.repository }}/main/install.ps1 | iex
+          $v = & "$env:FPM_INSTALL_DIR\fpm.exe" version
+          if ($v -ne "fpm ${{ needs.resolve.outputs.version }}") { throw "unexpected version: $v" }
+
+  pypi:
+    needs: resolve
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: pip install fpm-cli (waits for PyPI propagation)
+        run: |
+          python -m venv /tmp/v
+          for i in $(seq 1 20); do
+            /tmp/v/bin/pip install --no-cache-dir "fpm-cli==${{ needs.resolve.outputs.version }}" && break
+            echo "not on PyPI yet ($i/20), waiting 30s"; sleep 30
+          done
+          test "$(/tmp/v/bin/fpm version)" = "fpm ${{ needs.resolve.outputs.version }}"
+          pgrep -fc "bin/fpm" || true
+
+  homebrew:
+    needs: resolve
+    runs-on: macos-latest
+    steps:
+      - name: brew install (waits for the tap update)
+        run: |
+          brew tap kartikey2011yadav/tap
+          for i in $(seq 1 20); do
+            brew update >/dev/null
+            if brew info kartikey2011yadav/tap/fpm | grep -q "stable ${{ needs.resolve.outputs.version }}"; then break; fi
+            echo "tap not updated yet ($i/20), waiting 30s"; sleep 30
+          done
+          brew install kartikey2011yadav/tap/fpm
+          test "$(fpm version)" = "fpm ${{ needs.resolve.outputs.version }}"
+
+  docker:
+    needs: resolve
+    runs-on: ubuntu-latest
+    steps:
+      - name: docker run
+        run: |
+          for i in $(seq 1 20); do
+            docker pull ghcr.io/kartikey2011yadav/fpm:${{ needs.resolve.outputs.version }} && break
+            echo "image not available yet ($i/20), waiting 30s"; sleep 30
+          done
+          test "$(docker run --rm ghcr.io/kartikey2011yadav/fpm:${{ needs.resolve.outputs.version }} version)" = "fpm ${{ needs.resolve.outputs.version }}"

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/Kartikey2011yadav/fpm/internal/config"
 )
 
 // LoadCertPool builds a certificate pool based on environment variables.
@@ -18,7 +20,7 @@ func LoadCertPool() (*x509.CertPool, error) {
 	certDir := os.Getenv("SSL_CERT_DIR")
 
 	if certFile == "" && certDir == "" {
-		return nil, nil
+		return extraBundlePool()
 	}
 
 	pool := x509.NewCertPool()
@@ -77,4 +79,25 @@ func splitCertDirs(val string) []string {
 		}
 	}
 	return dirs
+}
+
+// extraBundlePool adds the configured CA bundle (FPM_CA_BUNDLE / [network]
+// ca-bundle) to the system roots. Returns nil when none is configured.
+func extraBundlePool() (*x509.CertPool, error) {
+	path := config.CABundle()
+	if path == "" {
+		return nil, nil
+	}
+	pem, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("reading CA bundle %q: %w", path, err)
+	}
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool()
+	}
+	if !pool.AppendCertsFromPEM(pem) {
+		return nil, fmt.Errorf("no valid certificates found in CA bundle %q", path)
+	}
+	return pool, nil
 }
