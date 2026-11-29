@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -181,7 +182,8 @@ func TestUpdate(t *testing.T) {
 				if err != nil || string(got) != "NEW-BINARY" {
 					t.Fatalf("err=%v content=%q", err, got)
 				}
-				if st, _ := os.Stat(target); st.Mode()&0o111 == 0 {
+				// Windows has no exec bits.
+				if st, _ := os.Stat(target); runtime.GOOS != "windows" && st.Mode()&0o111 == 0 {
 					t.Error("target not executable")
 				}
 			} else {
@@ -192,9 +194,12 @@ func TestUpdate(t *testing.T) {
 					t.Errorf("binary modified on failure: %q", got)
 				}
 			}
+			// Only the binary may remain; on Windows the replaced exe is kept aside as fpm.old.
 			entries, _ := os.ReadDir(filepath.Dir(target))
-			if len(entries) != 1 {
-				t.Errorf("temp files left behind: %v", entries)
+			for _, e := range entries {
+				if e.Name() != "fpm" && !(runtime.GOOS == "windows" && e.Name() == "fpm.old") {
+					t.Errorf("unexpected leftover file: %s", e.Name())
+				}
 			}
 		})
 	}
