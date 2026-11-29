@@ -175,12 +175,13 @@ func TestResolveSuccess(t *testing.T) {
 		{
 			name: "markers are evaluated against the target environment",
 			index: func() *fakeIndex {
-				return newIndex().add("a", "1", `winonly; sys_platform == "win32"`, `old; python_version < "3.8"`, `new; python_version >= "3.8"`).
-					add("winonly", "1").add("old", "1").add("new", "1")
+				// plan9 never matches a CI runner, so the result is the same on every OS.
+				return newIndex().add("a", "1", `never; sys_platform == "plan9"`, `always; sys_platform != "plan9"`, `old; python_version < "3.8"`, `new; python_version >= "3.8"`).
+					add("never", "1").add("always", "1").add("old", "1").add("new", "1")
 			},
 			opts: ResolverOptions{PythonVersion: "3.11"},
 			req:  []string{"a"},
-			want: map[string]string{"a": "1", "new": "1"},
+			want: map[string]string{"a": "1", "always": "1", "new": "1"},
 		},
 		{
 			name:  "pre-releases are skipped when a stable version exists",
