@@ -37,6 +37,7 @@ type bootstrapConfig struct {
 type bootstrapKey struct {
 	sysPath, userPath string
 	sysMod, userMod   time.Time
+	sysSize, userSize int64
 }
 
 var (
@@ -46,11 +47,19 @@ var (
 	bootValid bool
 )
 
-func modTime(p string) time.Time {
+// stamp identifies a file version. mtime alone is not enough: filesystems with
+// coarse timestamps give two writes in quick succession the same mtime.
+func stamp(p string) (time.Time, int64) {
 	if st, err := os.Stat(p); err == nil {
-		return st.ModTime()
+		return st.ModTime(), st.Size()
 	}
-	return time.Time{}
+	return time.Time{}, -1
+}
+
+func invalidateBootstrap() {
+	bootMu.Lock()
+	bootValid = false
+	bootMu.Unlock()
 }
 
 // loadBootstrap reads [paths], [cache], [tool] and [features] from the system
@@ -58,7 +67,9 @@ func modTime(p string) time.Time {
 func loadBootstrap() bootstrapConfig {
 	sys := filepath.Join(SystemConfigDir(), "config.toml")
 	usr := filepath.Join(ConfigDir(), "config.toml")
-	key := bootstrapKey{sys, usr, modTime(sys), modTime(usr)}
+	sm, ss := stamp(sys)
+	um, us := stamp(usr)
+	key := bootstrapKey{sys, usr, sm, um, ss, us}
 
 	bootMu.Lock()
 	defer bootMu.Unlock()
@@ -109,7 +120,9 @@ func UpdateUserConfig(fn func(m map[string]any)) error {
 		os.Remove(tmp.Name())
 		return err
 	}
-	return os.Rename(tmp.Name(), p)
+	err = os.Rename(tmp.Name(), p)
+	invalidateBootstrap()
+	return err
 }
 
 // ConfiguredFeatures returns the user's enabled-feature list, or nil if unset.

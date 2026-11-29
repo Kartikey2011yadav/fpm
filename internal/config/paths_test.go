@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // isolate points every config location at temp dirs and clears fpm env overrides.
@@ -178,5 +179,39 @@ func TestUpdateUserConfigPreservesOtherKeys(t *testing.T) {
 	}
 	if cfg.Features.Enabled == nil {
 		t.Error("Load should expose [features]")
+	}
+}
+
+// Regression: on filesystems with coarse mtimes (Linux CI), two quick writes
+// share an mtime; a programmatic update must still be visible immediately.
+func TestUpdateUserConfigVisibleDespiteSameMtime(t *testing.T) {
+	cfgDir := isolate(t)
+	path := filepath.Join(cfgDir, "config.toml")
+	set := func(feats ...string) {
+		if err := UpdateUserConfig(func(m map[string]any) {
+			if feats == nil {
+				delete(m, "features")
+			} else {
+				m["features"] = map[string]any{"enabled": feats}
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		// force an identical mtime after every write
+		fixed := time.Unix(1_700_000_000, 0)
+		os.Chtimes(path, fixed, fixed)
+	}
+	set("core", "vcs")
+	if got := ConfiguredFeatures(); len(got) != 2 {
+		t.Fatalf("features = %v", got)
+	}
+	set() // reset -> unset
+	if got := ConfiguredFeatures(); got != nil {
+		t.Errorf("stale cache after reset: %v", got)
+	}
+	set("core", "vcs")
+	set("core", "tools") // same size, same mtime
+	if got := ConfiguredFeatures(); len(got) != 2 || got[1] != "tools" {
+		t.Errorf("stale cache after same-size rewrite: %v", got)
 	}
 }
